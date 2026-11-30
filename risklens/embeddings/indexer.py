@@ -11,6 +11,9 @@ from typing import Any
 
 import torch  # isort: skip  # Load torch OpenMP runtime before faiss on Windows
 import faiss  # isort: skip
+
+torch.set_num_threads(1)
+faiss.omp_set_num_threads(1)
 import numpy as np
 import pandas as pd
 

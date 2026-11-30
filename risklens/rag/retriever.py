@@ -8,6 +8,9 @@ from typing import Any, Literal
 
 import torch  # isort: skip  # Ensure OpenMP loads cleanly before faiss on Windows
 import faiss  # isort: skip
+
+torch.set_num_threads(1)
+faiss.omp_set_num_threads(1)
 import numpy as np
 from rank_bm25 import BM25Okapi
 

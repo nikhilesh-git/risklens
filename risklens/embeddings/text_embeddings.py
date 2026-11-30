@@ -46,8 +46,11 @@ class TextEmbedder:
         if self._st_model is not None:
             return True
         try:
+            import torch
             from sentence_transformers import SentenceTransformer
 
+            if torch.get_num_threads() > 1:
+                torch.set_num_threads(1)
             self._st_model = SentenceTransformer(
                 self.model_name,
                 local_files_only=self.local_files_only,

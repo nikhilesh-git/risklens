@@ -43,7 +43,8 @@ def check_for_leakage(
     findings: list[LeakageFinding] = []
     allowed_set = set(allowed_features) if allowed_features is not None else None
     y = train_df[target_col].to_numpy(dtype=int)
-    has_both_classes = len(np.unique(y)) == 2
+    pos_count = int((y == 1).sum())
+    has_enough_pos = len(np.unique(y)) == 2 and pos_count >= 15
 
     for col in feature_cols:
         # 1. Explicit post-event naming guard
@@ -66,9 +67,9 @@ def check_for_leakage(
                 )
             )
 
-        # 3. Statistical univariate AUC & correlation screen
+        # 3. Statistical univariate AUC & correlation screen (requires >= 15 positives to avoid small-sample noise)
         vals = pd.to_numeric(train_df[col], errors="coerce").fillna(0.0).to_numpy(dtype=float)
-        if np.std(vals) > 1e-12 and has_both_classes:
+        if np.std(vals) > 1e-12 and has_enough_pos:
             corr = abs(float(np.corrcoef(vals, y)[0, 1]))
             auc = float(roc_auc_score(y, vals))
             auc_sym = max(auc, 1.0 - auc)

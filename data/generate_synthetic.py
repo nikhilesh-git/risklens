@@ -39,7 +39,14 @@ MERCHANT_CATEGORIES = [
 ]
 CHANNELS = ["app", "web", "pos", "atm"]
 APP_CHANNELS = ["app", "web", "partner"]
-LOAN_PURPOSES = ["debt_consolidation", "home_improvement", "auto", "medical", "education", "small_biz"]
+LOAN_PURPOSES = [
+    "debt_consolidation",
+    "home_improvement",
+    "auto",
+    "medical",
+    "education",
+    "small_biz",
+]
 COLLECTIONS_STAGES = ["none", "early_reminder", "dpd_30", "dpd_60", "hardship"]
 
 
@@ -58,69 +65,411 @@ def _generate_policies() -> pd.DataFrame:
     """Create 60 rich multi-section policy and SOP documents with access levels."""
     templates = [
         # Credit Policy (15 docs)
-        ("Credit Underwriting Tiers & DTI Thresholds", "personal_loan", "credit_risk", "underwriter", "v2.4"),
-        ("Prime Personal Loan Income Verification SOP", "personal_loan", "credit_risk", "underwriter", "v1.9"),
-        ("Credit Card Line Assignment & Utilization Caps", "credit_card", "credit_risk", "underwriter", "v3.1"),
-        ("BNPL Micro-Underwriting Bureau Cutoff Policy", "bnpl", "credit_risk", "public_internal", "v1.4"),
-        ("Thin-File & New-to-Credit Alternative Scoring Policy", "personal_loan", "credit_risk", "underwriter", "v2.0"),
-        ("Debt Consolidation Loan Refinance Eligibility", "personal_loan", "credit_risk", "underwriter", "v1.7"),
-        ("Self-Employed Cashflow Stability Guidelines", "personal_loan", "credit_risk", "underwriter", "v2.2"),
-        ("High-Inquiries Velocity Decline Rules", "credit_card", "credit_risk", "underwriter", "v1.5"),
-        ("Adverse Action Notice & Reason Code Standard", "all", "compliance", "public_internal", "v3.0"),
-        ("Manual Underwriting Override Escalation Matrix", "personal_loan", "credit_risk", "underwriter", "v2.1"),
-        ("Credit Limit Increase Eligibility & Cooling Period", "credit_card", "credit_risk", "underwriter", "v1.8"),
+        (
+            "Credit Underwriting Tiers & DTI Thresholds",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v2.4",
+        ),
+        (
+            "Prime Personal Loan Income Verification SOP",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v1.9",
+        ),
+        (
+            "Credit Card Line Assignment & Utilization Caps",
+            "credit_card",
+            "credit_risk",
+            "underwriter",
+            "v3.1",
+        ),
+        (
+            "BNPL Micro-Underwriting Bureau Cutoff Policy",
+            "bnpl",
+            "credit_risk",
+            "public_internal",
+            "v1.4",
+        ),
+        (
+            "Thin-File & New-to-Credit Alternative Scoring Policy",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v2.0",
+        ),
+        (
+            "Debt Consolidation Loan Refinance Eligibility",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v1.7",
+        ),
+        (
+            "Self-Employed Cashflow Stability Guidelines",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v2.2",
+        ),
+        (
+            "High-Inquiries Velocity Decline Rules",
+            "credit_card",
+            "credit_risk",
+            "underwriter",
+            "v1.5",
+        ),
+        (
+            "Adverse Action Notice & Reason Code Standard",
+            "all",
+            "compliance",
+            "public_internal",
+            "v3.0",
+        ),
+        (
+            "Manual Underwriting Override Escalation Matrix",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v2.1",
+        ),
+        (
+            "Credit Limit Increase Eligibility & Cooling Period",
+            "credit_card",
+            "credit_risk",
+            "underwriter",
+            "v1.8",
+        ),
         ("Seasonal BNPL Exposure Cap Policy", "bnpl", "credit_risk", "public_internal", "v1.2"),
-        ("Joint Application & Co-Borrower Liability Policy", "personal_loan", "credit_risk", "underwriter", "v1.3"),
-        ("Model Risk Management & Champion-Challenger Policy", "all", "credit_risk", "underwriter", "v2.5"),
+        (
+            "Joint Application & Co-Borrower Liability Policy",
+            "personal_loan",
+            "credit_risk",
+            "underwriter",
+            "v1.3",
+        ),
+        (
+            "Model Risk Management & Champion-Challenger Policy",
+            "all",
+            "credit_risk",
+            "underwriter",
+            "v2.5",
+        ),
         ("Score Calibration & Cutoff Governance SOP", "all", "credit_risk", "underwriter", "v1.6"),
         # KYC / Compliance (15 docs)
-        ("Customer Identification Program (CIP) KYC Tiers", "all", "compliance", "public_internal", "v4.0"),
-        ("Enhanced Due Diligence (EDD) High-Risk Triggers", "all", "compliance", "fraud_investigation_only", "v2.7"),
-        ("Sanctions & PEP Screening Escalation Procedure", "all", "compliance", "fraud_investigation_only", "v3.2"),
-        ("Synthetic Identity KYC Document Verification", "all", "compliance", "fraud_investigation_only", "v2.1"),
-        ("PII Hashing, Masking & Data Retention Standard", "all", "compliance", "public_internal", "v2.0"),
-        ("Address & Phone Discrepancy Resolution Playbook", "personal_loan", "compliance", "underwriter", "v1.4"),
-        ("Cross-Border IP & International Spend Monitoring", "credit_card", "compliance", "fraud_investigation_only", "v1.9"),
-        ("SAR Filing Timeline & Confidentiality Protocol", "all", "compliance", "fraud_investigation_only", "v3.4"),
-        ("Electronic Consent & Truth in Lending Disclosures", "personal_loan", "compliance", "public_internal", "v2.3"),
-        ("Fair Lending Disparate Impact Audit Checklist", "all", "compliance", "public_internal", "v2.0"),
-        ("Beneficial Ownership & Small Business KYC SOP", "personal_loan", "compliance", "underwriter", "v1.6"),
-        ("Crypto Exchange Merchant Category Risk Controls", "credit_card", "compliance", "fraud_investigation_only", "v1.8"),
-        ("Gambling Transaction Affordability & Compliance Rule", "credit_card", "compliance", "underwriter", "v1.5"),
+        (
+            "Customer Identification Program (CIP) KYC Tiers",
+            "all",
+            "compliance",
+            "public_internal",
+            "v4.0",
+        ),
+        (
+            "Enhanced Due Diligence (EDD) High-Risk Triggers",
+            "all",
+            "compliance",
+            "fraud_investigation_only",
+            "v2.7",
+        ),
+        (
+            "Sanctions & PEP Screening Escalation Procedure",
+            "all",
+            "compliance",
+            "fraud_investigation_only",
+            "v3.2",
+        ),
+        (
+            "Synthetic Identity KYC Document Verification",
+            "all",
+            "compliance",
+            "fraud_investigation_only",
+            "v2.1",
+        ),
+        (
+            "PII Hashing, Masking & Data Retention Standard",
+            "all",
+            "compliance",
+            "public_internal",
+            "v2.0",
+        ),
+        (
+            "Address & Phone Discrepancy Resolution Playbook",
+            "personal_loan",
+            "compliance",
+            "underwriter",
+            "v1.4",
+        ),
+        (
+            "Cross-Border IP & International Spend Monitoring",
+            "credit_card",
+            "compliance",
+            "fraud_investigation_only",
+            "v1.9",
+        ),
+        (
+            "SAR Filing Timeline & Confidentiality Protocol",
+            "all",
+            "compliance",
+            "fraud_investigation_only",
+            "v3.4",
+        ),
+        (
+            "Electronic Consent & Truth in Lending Disclosures",
+            "personal_loan",
+            "compliance",
+            "public_internal",
+            "v2.3",
+        ),
+        (
+            "Fair Lending Disparate Impact Audit Checklist",
+            "all",
+            "compliance",
+            "public_internal",
+            "v2.0",
+        ),
+        (
+            "Beneficial Ownership & Small Business KYC SOP",
+            "personal_loan",
+            "compliance",
+            "underwriter",
+            "v1.6",
+        ),
+        (
+            "Crypto Exchange Merchant Category Risk Controls",
+            "credit_card",
+            "compliance",
+            "fraud_investigation_only",
+            "v1.8",
+        ),
+        (
+            "Gambling Transaction Affordability & Compliance Rule",
+            "credit_card",
+            "compliance",
+            "underwriter",
+            "v1.5",
+        ),
         ("Data Access RBAC & Audit Logging Policy", "all", "compliance", "public_internal", "v2.2"),
-        ("Vendor Bureau Feed SLA & Schema Contract", "all", "compliance", "public_internal", "v1.1"),
+        (
+            "Vendor Bureau Feed SLA & Schema Contract",
+            "all",
+            "compliance",
+            "public_internal",
+            "v1.1",
+        ),
         # Collections Playbook (15 docs)
-        ("Early Stage Delinquency (1-15 DPD) Outreach Script", "personal_loan", "collections", "collections_agent", "v2.6"),
-        ("30 DPD Collections Escalation & Cure Options", "personal_loan", "collections", "collections_agent", "v3.0"),
-        ("60+ DPD Hardship & Temporary Forbearance Playbook", "personal_loan", "collections", "collections_agent", "v2.8"),
-        ("BNPL Missed Installment Auto-Retry & Reminder SOP", "bnpl", "collections", "collections_agent", "v1.9"),
-        ("Credit Card Minimum Payment Restructuring Guide", "credit_card", "collections", "collections_agent", "v2.1"),
-        ("Hardship Documentation & Income Loss Verification", "all", "collections", "collections_agent", "v2.4"),
-        ("Promise-to-Pay (PTP) Tracking & Broken PTP Rules", "all", "collections", "collections_agent", "v1.7"),
-        ("FDCPA & TCPA Contact Frequency & Quiet Hours SOP", "all", "collections", "collections_agent", "v3.3"),
-        ("Cease and Desist & Attorney Representation Handling", "all", "collections", "collections_agent", "v2.9"),
-        ("Deceased Account & Estate Notification Workflow", "all", "collections", "collections_agent", "v1.5"),
-        ("Bankruptcy Notice Freeze & Account Tagging SOP", "all", "collections", "collections_agent", "v2.2"),
-        ("Settlement Offer Authority Matrix by DPD Bucket", "personal_loan", "collections", "collections_agent", "v2.0"),
-        ("Charge-Off Criteria at 120 DPD & Recovery Handoff", "all", "collections", "collections_agent", "v2.5"),
-        ("CRM Agent Note Taxonomy & Quality Assurance", "all", "collections", "collections_agent", "v1.8"),
-        ("Disaster Relief Emergency Forbearance Protocol", "all", "collections", "collections_agent", "v1.4"),
+        (
+            "Early Stage Delinquency (1-15 DPD) Outreach Script",
+            "personal_loan",
+            "collections",
+            "collections_agent",
+            "v2.6",
+        ),
+        (
+            "30 DPD Collections Escalation & Cure Options",
+            "personal_loan",
+            "collections",
+            "collections_agent",
+            "v3.0",
+        ),
+        (
+            "60+ DPD Hardship & Temporary Forbearance Playbook",
+            "personal_loan",
+            "collections",
+            "collections_agent",
+            "v2.8",
+        ),
+        (
+            "BNPL Missed Installment Auto-Retry & Reminder SOP",
+            "bnpl",
+            "collections",
+            "collections_agent",
+            "v1.9",
+        ),
+        (
+            "Credit Card Minimum Payment Restructuring Guide",
+            "credit_card",
+            "collections",
+            "collections_agent",
+            "v2.1",
+        ),
+        (
+            "Hardship Documentation & Income Loss Verification",
+            "all",
+            "collections",
+            "collections_agent",
+            "v2.4",
+        ),
+        (
+            "Promise-to-Pay (PTP) Tracking & Broken PTP Rules",
+            "all",
+            "collections",
+            "collections_agent",
+            "v1.7",
+        ),
+        (
+            "FDCPA & TCPA Contact Frequency & Quiet Hours SOP",
+            "all",
+            "collections",
+            "collections_agent",
+            "v3.3",
+        ),
+        (
+            "Cease and Desist & Attorney Representation Handling",
+            "all",
+            "collections",
+            "collections_agent",
+            "v2.9",
+        ),
+        (
+            "Deceased Account & Estate Notification Workflow",
+            "all",
+            "collections",
+            "collections_agent",
+            "v1.5",
+        ),
+        (
+            "Bankruptcy Notice Freeze & Account Tagging SOP",
+            "all",
+            "collections",
+            "collections_agent",
+            "v2.2",
+        ),
+        (
+            "Settlement Offer Authority Matrix by DPD Bucket",
+            "personal_loan",
+            "collections",
+            "collections_agent",
+            "v2.0",
+        ),
+        (
+            "Charge-Off Criteria at 120 DPD & Recovery Handoff",
+            "all",
+            "collections",
+            "collections_agent",
+            "v2.5",
+        ),
+        (
+            "CRM Agent Note Taxonomy & Quality Assurance",
+            "all",
+            "collections",
+            "collections_agent",
+            "v1.8",
+        ),
+        (
+            "Disaster Relief Emergency Forbearance Protocol",
+            "all",
+            "collections",
+            "collections_agent",
+            "v1.4",
+        ),
         # Fraud Escalation Rules (15 docs)
-        ("Device Fingerprinting & Shared Device Ring Detection", "all", "fraud_ops", "fraud_investigation_only", "v3.1"),
-        ("Connected Component Fraud Ring Containment SOP", "all", "fraud_ops", "fraud_investigation_only", "v2.6"),
-        ("Account Takeover (ATO) Immediate Freeze Protocol", "credit_card", "fraud_ops", "fraud_investigation_only", "v3.0"),
-        ("First-Party Bust-Out Fraud Identification Guide", "credit_card", "fraud_ops", "fraud_investigation_only", "v2.3"),
-        ("Velocity Spike Alert Triage & 24h SLA Playbook", "personal_loan", "fraud_ops", "fraud_investigation_only", "v2.0"),
-        ("Shared Phone & Address Graph Threshold Rules", "all", "fraud_ops", "fraud_investigation_only", "v1.9"),
-        ("Geo-IP Mismatch & VPN Proxy Challenge Matrix", "bnpl", "fraud_ops", "underwriter", "v1.7"),
-        ("Manual Fraud Review Queue Prioritization Policy", "all", "fraud_ops", "fraud_investigation_only", "v2.2"),
-        ("Friendly Fraud vs True Third-Party Dispute SOP", "credit_card", "fraud_ops", "collections_agent", "v1.6"),
-        ("Merchant Collusion & High-Risk MCC Blocking Rules", "credit_card", "fraud_ops", "fraud_investigation_only", "v2.4"),
-        ("Post-Funding Fraud Clawback & Recovery Playbook", "personal_loan", "fraud_ops", "fraud_investigation_only", "v1.8"),
-        ("Identity Theft Victim Restoration & Affidavit SOP", "all", "fraud_ops", "underwriter", "v2.1"),
-        ("Biometric Step-Up Authentication Trigger Rules", "all", "fraud_ops", "public_internal", "v1.5"),
-        ("Sim-Swap & Phone Port-Out Fraud Escalation", "all", "fraud_ops", "fraud_investigation_only", "v2.0"),
-        ("Law Enforcement Subpoena & Evidence Preservation", "all", "fraud_ops", "fraud_investigation_only", "v2.7"),
+        (
+            "Device Fingerprinting & Shared Device Ring Detection",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v3.1",
+        ),
+        (
+            "Connected Component Fraud Ring Containment SOP",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.6",
+        ),
+        (
+            "Account Takeover (ATO) Immediate Freeze Protocol",
+            "credit_card",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v3.0",
+        ),
+        (
+            "First-Party Bust-Out Fraud Identification Guide",
+            "credit_card",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.3",
+        ),
+        (
+            "Velocity Spike Alert Triage & 24h SLA Playbook",
+            "personal_loan",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.0",
+        ),
+        (
+            "Shared Phone & Address Graph Threshold Rules",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v1.9",
+        ),
+        (
+            "Geo-IP Mismatch & VPN Proxy Challenge Matrix",
+            "bnpl",
+            "fraud_ops",
+            "underwriter",
+            "v1.7",
+        ),
+        (
+            "Manual Fraud Review Queue Prioritization Policy",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.2",
+        ),
+        (
+            "Friendly Fraud vs True Third-Party Dispute SOP",
+            "credit_card",
+            "fraud_ops",
+            "collections_agent",
+            "v1.6",
+        ),
+        (
+            "Merchant Collusion & High-Risk MCC Blocking Rules",
+            "credit_card",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.4",
+        ),
+        (
+            "Post-Funding Fraud Clawback & Recovery Playbook",
+            "personal_loan",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v1.8",
+        ),
+        (
+            "Identity Theft Victim Restoration & Affidavit SOP",
+            "all",
+            "fraud_ops",
+            "underwriter",
+            "v2.1",
+        ),
+        (
+            "Biometric Step-Up Authentication Trigger Rules",
+            "all",
+            "fraud_ops",
+            "public_internal",
+            "v1.5",
+        ),
+        (
+            "Sim-Swap & Phone Port-Out Fraud Escalation",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.0",
+        ),
+        (
+            "Law Enforcement Subpoena & Evidence Preservation",
+            "all",
+            "fraud_ops",
+            "fraud_investigation_only",
+            "v2.7",
+        ),
     ]
     assert len(templates) == 60
 
@@ -235,7 +584,9 @@ def generate_synthetic_dataset(
     rng = np.random.default_rng(seed)
     logger.info(
         "Starting synthetic data generation",
-        extra={"extra_fields": {"n_customers": n_customers, "seed": seed, "output_dir": str(out_dir)}},
+        extra={
+            "extra_fields": {"n_customers": n_customers, "seed": seed, "output_dir": str(out_dir)}
+        },
     )
 
     # ------------------------------------------------------------------
@@ -254,7 +605,9 @@ def generate_synthetic_dataset(
     kyc_tier = rng.choice(KYC_TIERS, size=n_customers, p=[0.18, 0.54, 0.28])
 
     income_base = rng.lognormal(mean=10.95, sigma=0.48, size=n_customers)
-    emp_mult = np.where(employment == "salaried", 1.12, np.where(employment == "part_time", 0.65, 0.95))
+    emp_mult = np.where(
+        employment == "salaried", 1.12, np.where(employment == "part_time", 0.65, 0.95)
+    )
     income_annual = np.round(np.clip(income_base * emp_mult, 18_000, 450_000), 2)
 
     phone_hashes = _vec_hex_ids("phn", cust_idx, salt, length=12)
@@ -324,7 +677,9 @@ def generate_synthetic_dataset(
     app_timestamps = pd.to_datetime(app_ts_np).strftime("%Y-%m-%dT%H:%M:%SZ").to_numpy()
 
     app_income = income_annual[app_cust_indices]
-    loan_amount = np.round(np.clip(app_income * rng.uniform(0.08, 0.45, size=n_apps), 1000, 60000), 2)
+    loan_amount = np.round(
+        np.clip(app_income * rng.uniform(0.08, 0.45, size=n_apps), 1000, 60000), 2
+    )
     loan_term = rng.choice([12, 24, 36, 48, 60], size=n_apps, p=[0.12, 0.25, 0.35, 0.16, 0.12])
     purpose = rng.choice(LOAN_PURPOSES, size=n_apps, p=[0.36, 0.18, 0.16, 0.10, 0.10, 0.10])
     app_channel = rng.choice(APP_CHANNELS, size=n_apps, p=[0.52, 0.36, 0.12])
@@ -342,7 +697,9 @@ def generate_synthetic_dataset(
     # ------------------------------------------------------------------
     n_bureau_extra = max(100, n_customers // 2)
     n_bureau = n_customers + n_bureau_extra
-    b_cust_idx = np.concatenate([cust_idx, rng.choice(n_customers, size=n_bureau_extra, replace=True)])
+    b_cust_idx = np.concatenate(
+        [cust_idx, rng.choice(n_customers, size=n_bureau_extra, replace=True)]
+    )
     b_ids = _vec_hex_ids("bur", np.arange(n_bureau), salt, length=12)
 
     # First snapshot in 2024-10..2024-12 (always before 2025 applications), extra in 2025
@@ -353,7 +710,9 @@ def generate_synthetic_dataset(
     ).astype(str)
 
     b_risk = latent_credit_risk[b_cust_idx]
-    credit_score = np.round(np.clip(705 - 52 * b_risk + rng.normal(0, 35, size=n_bureau), 320, 850), 0)
+    credit_score = np.round(
+        np.clip(705 - 52 * b_risk + rng.normal(0, 35, size=n_bureau), 320, 850), 0
+    )
     num_open_tradelines = np.clip(rng.poisson(5.2, size=n_bureau), 0, 28).astype(float)
     credit_utilization = np.round(
         np.clip(0.28 + 0.14 * b_risk + rng.normal(0, 0.16, size=n_bureau), 0.01, 0.99), 4
@@ -362,7 +721,12 @@ def generate_synthetic_dataset(
     delinq_90d = np.clip(rng.poisson(np.exp(-2.4 + 0.75 * b_risk)), 0, 5).astype(float)
     inquiries_6m = np.clip(rng.poisson(np.exp(0.1 + 0.4 * b_risk)), 0, 12).astype(float)
     total_debt = np.round(
-        np.clip(income_annual[b_cust_idx] * (0.22 + 0.25 * credit_utilization) + rng.normal(0, 2500, size=n_bureau), 0, 350_000),
+        np.clip(
+            income_annual[b_cust_idx] * (0.22 + 0.25 * credit_utilization)
+            + rng.normal(0, 2500, size=n_bureau),
+            0,
+            350_000,
+        ),
         2,
     )
 
@@ -451,10 +815,14 @@ def generate_synthetic_dataset(
     crm_cust_idx = rng.choice(n_customers, size=n_crm, replace=True)
     crm_ids = _vec_hex_ids("crm", np.arange(n_crm), salt, length=12)
     crm_days = rng.integers(0, 390, size=n_crm)
-    crm_ts = pd.to_datetime(
-        np.datetime64("2024-11-01T00:00:00") + crm_days.astype("timedelta64[D]")
-    ).strftime("%Y-%m-%dT%H:%M:%SZ").to_numpy()
-    crm_channels = rng.choice(["call", "email", "chat", "ticket"], size=n_crm, p=[0.35, 0.30, 0.20, 0.15])
+    crm_ts = (
+        pd.to_datetime(np.datetime64("2024-11-01T00:00:00") + crm_days.astype("timedelta64[D]"))
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+        .to_numpy()
+    )
+    crm_channels = rng.choice(
+        ["call", "email", "chat", "ticket"], size=n_crm, p=[0.35, 0.30, 0.20, 0.15]
+    )
 
     crm_risk = latent_credit_risk[crm_cust_idx]
     crm_ring = is_ring_member[crm_cust_idx]
@@ -526,7 +894,9 @@ def generate_synthetic_dataset(
     # 6. Realistic Default (~6-8%) & Fraud (~1-2%) Labels + Leakage Trap
     # ------------------------------------------------------------------
     # Join each application's customer-level baseline credit attributes for label generation
-    cust_first_bureau = bureau_df.sort_values("snapshot_date").drop_duplicates("customer_id", keep="first")
+    cust_first_bureau = bureau_df.sort_values("snapshot_date").drop_duplicates(
+        "customer_id", keep="first"
+    )
     cust_score_map = cust_first_bureau.set_index("customer_id")["credit_score"].to_dict()
     cust_util_map = cust_first_bureau.set_index("customer_id")["credit_utilization"].to_dict()
     cust_d30_map = cust_first_bureau.set_index("customer_id")["delinquency_30d_count"].to_dict()
@@ -669,7 +1039,9 @@ def generate_synthetic_dataset(
         "injected_fault_counts": fault_counts,
         "planted_leakage_feature": "post_app_recovery_score",
     }
-    (out_dir / "generation_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (out_dir / "generation_manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
 
     logger.info("Synthetic data generation complete", extra={"extra_fields": manifest})
     return manifest

@@ -36,7 +36,9 @@ def _copy_postgres(df: pd.DataFrame, table_name: str, engine) -> int:
         conn.execute(text(f"TRUNCATE TABLE {table_name} RESTART IDENTITY CASCADE"))
         raw_conn = conn.connection
         with raw_conn.cursor() as cur:
-            with cur.copy(f"COPY {table_name} ({cols}) FROM STDIN WITH (FORMAT csv, NULL '\\N')") as copy:
+            with cur.copy(
+                f"COPY {table_name} ({cols}) FROM STDIN WITH (FORMAT csv, NULL '\\N')"
+            ) as copy:
                 copy.write(buf.getvalue())
     return len(df)
 
@@ -64,7 +66,9 @@ def load_all_tables(
         counts[table] = n_rows
         logger.info(
             "Loaded table into database",
-            extra={"extra_fields": {"table": table, "rows": n_rows, "dialect": engine.dialect.name}},
+            extra={
+                "extra_fields": {"table": table, "rows": n_rows, "dialect": engine.dialect.name}
+            },
         )
 
     return counts

@@ -198,7 +198,9 @@ def train_single_target(
     # MLflow experiment tracking + model registry
     mlflow.set_experiment(f"risklens-{target_col}")
     registered_model_name = f"risklens-{model_name}"
-    with mlflow.start_run(run_name=f"{model_name}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}") as run:
+    with mlflow.start_run(
+        run_name=f"{model_name}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+    ) as run:
         mlflow.log_params(
             {
                 **params,
@@ -237,7 +239,9 @@ def train_single_target(
     versions = client.search_model_versions(f"name='{registered_model_name}'")
     latest_version = str(max(int(v.version) for v in versions))
     promote = test_metrics["roc_auc"] >= 0.65
-    stage = _transition_model_stage(client, registered_model_name, latest_version, promote_to_prod=promote)
+    stage = _transition_model_stage(
+        client, registered_model_name, latest_version, promote_to_prod=promote
+    )
 
     summary = {
         "model_name": model_name,
@@ -252,7 +256,9 @@ def train_single_target(
         "val_metrics": {k: v for k, v in val_metrics.items() if isinstance(v, (int, float))},
         "test_metrics": {k: v for k, v in test_metrics.items() if isinstance(v, (int, float))},
         "top_features": list(importances.items())[:8],
-        "weakest_segment": error_report["weakest_segments"][0] if error_report["weakest_segments"] else None,
+        "weakest_segment": (
+            error_report["weakest_segments"][0] if error_report["weakest_segments"] else None
+        ),
         "bundle_path": str(bundle_path),
     }
     (model_art_dir / f"{model_name}_metrics.json").write_text(

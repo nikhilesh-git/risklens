@@ -37,7 +37,9 @@ CUSTOMERS_SCHEMA = pa.DataFrameSchema(
         "customer_id": pa.Column(str, nullable=False, unique=True),
         "signup_date": pa.Column(str, nullable=False, checks=[_date_check()]),
         "age_band": pa.Column(str, nullable=False, checks=pa.Check.isin(AGE_BANDS)),
-        "income_annual": pa.Column(float, nullable=False, checks=pa.Check.in_range(1000.0, 5_000_000.0)),
+        "income_annual": pa.Column(
+            float, nullable=False, checks=pa.Check.in_range(1000.0, 5_000_000.0)
+        ),
         "employment_type": pa.Column(str, nullable=False, checks=pa.Check.isin(EMPLOYMENT_TYPES)),
         "region": pa.Column(str, nullable=False, checks=pa.Check.isin(REGIONS)),
         "phone_hash": pa.Column(str, nullable=False),
@@ -55,7 +57,9 @@ TRANSACTIONS_SCHEMA = pa.DataFrameSchema(
         "tx_timestamp": pa.Column(str, nullable=False, checks=[_date_check()]),
         "amount": pa.Column(float, nullable=False, checks=pa.Check.gt(0.0)),
         "merchant_id": pa.Column(str, nullable=False),
-        "merchant_category": pa.Column(str, nullable=False, checks=pa.Check.isin(MERCHANT_CATEGORIES)),
+        "merchant_category": pa.Column(
+            str, nullable=False, checks=pa.Check.isin(MERCHANT_CATEGORIES)
+        ),
         "channel": pa.Column(str, nullable=False, checks=pa.Check.isin(CHANNELS)),
         "device_id": pa.Column(str, nullable=False),
         "geo_region": pa.Column(str, nullable=False, checks=pa.Check.isin(REGIONS)),
@@ -85,8 +89,12 @@ CRM_SCHEMA = pa.DataFrameSchema(
         "record_id": pa.Column(str, nullable=False, unique=True),
         "customer_id": pa.Column(str, nullable=False),
         "event_timestamp": pa.Column(str, nullable=False, checks=[_date_check()]),
-        "channel": pa.Column(str, nullable=False, checks=pa.Check.isin(["call", "email", "chat", "ticket"])),
-        "collections_stage": pa.Column(str, nullable=False, checks=pa.Check.isin(COLLECTIONS_STAGES)),
+        "channel": pa.Column(
+            str, nullable=False, checks=pa.Check.isin(["call", "email", "chat", "ticket"])
+        ),
+        "collections_stage": pa.Column(
+            str, nullable=False, checks=pa.Check.isin(COLLECTIONS_STAGES)
+        ),
         "agent_note": pa.Column(str, nullable=False, checks=pa.Check.str_length(min_value=3)),
     },
     coerce=True,
@@ -98,12 +106,16 @@ APPLICATIONS_SCHEMA = pa.DataFrameSchema(
         "customer_id": pa.Column(str, nullable=False),
         "application_timestamp": pa.Column(str, nullable=False, checks=[_date_check()]),
         "loan_amount": pa.Column(float, nullable=False, checks=pa.Check.gt(0.0)),
-        "loan_term_months": pa.Column(int, nullable=False, checks=pa.Check.isin([12, 24, 36, 48, 60])),
+        "loan_term_months": pa.Column(
+            int, nullable=False, checks=pa.Check.isin([12, 24, 36, 48, 60])
+        ),
         "purpose": pa.Column(str, nullable=False, checks=pa.Check.isin(LOAN_PURPOSES)),
         "channel": pa.Column(str, nullable=False, checks=pa.Check.isin(APP_CHANNELS)),
         "device_id": pa.Column(str, nullable=False),
         "ip_region": pa.Column(str, nullable=False, checks=pa.Check.isin(REGIONS)),
-        "post_app_recovery_score": pa.Column(float, nullable=False, checks=pa.Check.in_range(0.0, 1.0)),
+        "post_app_recovery_score": pa.Column(
+            float, nullable=False, checks=pa.Check.in_range(0.0, 1.0)
+        ),
         "default_label": pa.Column(int, nullable=False, checks=pa.Check.isin([0, 1])),
         "fraud_label": pa.Column(int, nullable=False, checks=pa.Check.isin([0, 1])),
     },

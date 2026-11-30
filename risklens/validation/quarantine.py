@@ -66,7 +66,9 @@ def validate_and_quarantine_table(
             "run_id": run_id,
             "source_table": table_name,
             "record_key": bad_df[pk_col].astype(str).tolist(),
-            "failure_reason": ["; ".join(sorted(set(failure_reasons[int(i)]))) for i in bad_df.index],
+            "failure_reason": [
+                "; ".join(sorted(set(failure_reasons[int(i)]))) for i in bad_df.index
+            ],
             "raw_payload": bad_df.astype(str).to_dict(orient="records") if len(bad_df) else [],
             "quarantined_at": now_iso,
         }

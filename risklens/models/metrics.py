@@ -35,7 +35,9 @@ def precision_recall_at_budget(
     return float(precision), float(recall)
 
 
-def compute_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> tuple[float, list[dict[str, float]]]:
+def compute_ece(
+    y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10
+) -> tuple[float, list[dict[str, float]]]:
     """Compute Expected Calibration Error (ECE) and per-bin reliability statistics."""
     bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
     ece = 0.0
@@ -74,7 +76,9 @@ def evaluate_predictions(
     roc_auc = float(roc_auc_score(y_true, y_prob)) if has_two else 0.5
     pr_auc = float(average_precision_score(y_true, y_prob)) if has_two else float(y_true.mean())
     ks = compute_ks_statistic(y_true, y_prob)
-    prec_b, rec_b = precision_recall_at_budget(y_true, y_prob, review_budget_frac=review_budget_frac)
+    prec_b, rec_b = precision_recall_at_budget(
+        y_true, y_prob, review_budget_frac=review_budget_frac
+    )
     brier = float(brier_score_loss(y_true, y_prob))
     ece, cal_bins = compute_ece(y_true, y_prob, n_bins=10)
 

@@ -80,7 +80,9 @@ def generate_grounded_answer(
     use_ollama: bool = False,
 ) -> dict[str, Any]:
     """Produce a grounded extractive answer (or optional Ollama answer if enabled & reachable)."""
-    prompt = render_prompt(query=query, retrieved=retrieved, role=role, template_version=template_version)
+    prompt = render_prompt(
+        query=query, retrieved=retrieved, role=role, template_version=template_version
+    )
     if not retrieved:
         return {
             "answer": "Not found in authorized policy context.",
@@ -119,8 +121,7 @@ def generate_grounded_answer(
 
     # Deterministic grounded extractive summary (requires no LLM)
     top_snippets = [
-        f"- {r.chunk.text.splitlines()[-1].strip()} [{r.chunk.chunk_id}]"
-        for r in retrieved[:2]
+        f"- {r.chunk.text.splitlines()[-1].strip()} [{r.chunk.chunk_id}]" for r in retrieved[:2]
     ]
     return {
         "answer": "\n".join(top_snippets),

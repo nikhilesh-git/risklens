@@ -58,7 +58,9 @@ def generate_feature_notes(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate docs/feature_notes.md from YAML registry.")
+    parser = argparse.ArgumentParser(
+        description="Generate docs/feature_notes.md from YAML registry."
+    )
     parser.add_argument("--registry", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()

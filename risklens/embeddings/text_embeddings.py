@@ -59,7 +59,7 @@ class TextEmbedder:
             self.active_backend = "sentence_transformers"
             return True
         except Exception:
-            self._st_model: Any = None
+            self._st_model = None
             return False
 
     def encode(self, texts: Sequence[str], batch_size: int = 128) -> TextEmbeddingResult:
@@ -75,7 +75,9 @@ class TextEmbedder:
 
         if self._try_load_sentence_transformer() and self._st_model is not None:
             if len(text_list) > 500:
-                unique_texts, inv_idx = np.unique(np.asarray(text_list, dtype=object), return_inverse=True)
+                unique_texts, inv_idx = np.unique(
+                    np.asarray(text_list, dtype=object), return_inverse=True
+                )
                 u_vecs = self._st_model.encode(
                     unique_texts.tolist(),
                     batch_size=batch_size,

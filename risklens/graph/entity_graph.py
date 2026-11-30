@@ -68,9 +68,15 @@ def extract_customer_graph_features(
             resolved_entity_map[cid] = entity_id
 
         if c_size >= ring_min_size:
-            shared_devs = [n.removeprefix("dev:") for n in comp if n.startswith("dev:") and node_degree[n] >= 2]
-            shared_phns = [n.removeprefix("phn:") for n in comp if n.startswith("phn:") and node_degree[n] >= 2]
-            shared_adrs = [n.removeprefix("adr:") for n in comp if n.startswith("adr:") and node_degree[n] >= 2]
+            shared_devs = [
+                n.removeprefix("dev:") for n in comp if n.startswith("dev:") and node_degree[n] >= 2
+            ]
+            shared_phns = [
+                n.removeprefix("phn:") for n in comp if n.startswith("phn:") and node_degree[n] >= 2
+            ]
+            shared_adrs = [
+                n.removeprefix("adr:") for n in comp if n.startswith("adr:") and node_degree[n] >= 2
+            ]
             detected_rings.append(
                 {
                     "resolved_entity_id": entity_id,

@@ -32,7 +32,8 @@ def is_postgres(engine: Engine) -> bool:
 def execute_sql_file(engine: Engine, sql_path: Path) -> None:
     """Execute semicolon-separated SQL statements from a file."""
     lines = [
-        line for line in sql_path.read_text(encoding="utf-8").splitlines()
+        line
+        for line in sql_path.read_text(encoding="utf-8").splitlines()
         if not line.lstrip().startswith("--")
     ]
     sql_text = "\n".join(lines)

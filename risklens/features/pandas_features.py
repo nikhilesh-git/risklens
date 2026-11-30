@@ -97,8 +97,8 @@ def compute_features_pandas(
 
     if len(tx_joined) > 0:
         tx_joined["_days_ago"] = (
-            (tx_joined["_app_ts"] - tx_joined["_tx_ts"]).dt.total_seconds() / 86400.0
-        )
+            tx_joined["_app_ts"] - tx_joined["_tx_ts"]
+        ).dt.total_seconds() / 86400.0
         tx_joined["_in_30d"] = (tx_joined["_days_ago"] <= 30.0).astype(int)
         tx_joined["_in_90d"] = (tx_joined["_days_ago"] <= 90.0).astype(int)
         tx_joined["_amt_30d"] = np.where(tx_joined["_in_30d"] == 1, tx_joined["amount"], 0.0)
@@ -114,22 +114,17 @@ def compute_features_pandas(
             1,
             0,
         )
-        tx_joined["_dev_90d"] = np.where(
-            tx_joined["_in_90d"] == 1, tx_joined["device_id"], None
-        )
+        tx_joined["_dev_90d"] = np.where(tx_joined["_in_90d"] == 1, tx_joined["device_id"], None)
 
-        tx_agg = (
-            tx_joined.groupby("application_id", as_index=False)
-            .agg(
-                tx_count_30d=("_in_30d", "sum"),
-                tx_spend_30d=("_amt_30d", "sum"),
-                tx_count_90d=("_in_90d", "sum"),
-                tx_spend_90d=("_amt_90d", "sum"),
-                _hr_spend_90d=("_hr_amt_90d", "sum"),
-                _intl_count_90d=("_intl_90d", "sum"),
-                tx_distinct_devices_90d=("_dev_90d", "nunique"),
-                days_since_last_tx=("_days_ago", "min"),
-            )
+        tx_agg = tx_joined.groupby("application_id", as_index=False).agg(
+            tx_count_30d=("_in_30d", "sum"),
+            tx_spend_30d=("_amt_30d", "sum"),
+            tx_count_90d=("_in_90d", "sum"),
+            tx_spend_90d=("_amt_90d", "sum"),
+            _hr_spend_90d=("_hr_amt_90d", "sum"),
+            _intl_count_90d=("_intl_90d", "sum"),
+            tx_distinct_devices_90d=("_dev_90d", "nunique"),
+            days_since_last_tx=("_days_ago", "min"),
         )
     else:
         tx_agg = pd.DataFrame(
@@ -168,7 +163,11 @@ def compute_features_pandas(
 
     # Combine all blocks cleanly
     out = (
-        base.merge(asof_bur.drop(columns=["customer_id", "_app_ts", "_snap_ts"]), on="application_id", how="left")
+        base.merge(
+            asof_bur.drop(columns=["customer_id", "_app_ts", "_snap_ts"]),
+            on="application_id",
+            how="left",
+        )
         .merge(tx_agg, on="application_id", how="left")
         .merge(crm_agg, on="application_id", how="left")
     )

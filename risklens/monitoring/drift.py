@@ -64,12 +64,16 @@ def check_data_anomalies(df: pd.DataFrame, feature_cols: list[str]) -> list[dict
     anomalies: list[dict[str, Any]] = []
     n = len(df)
     if n == 0:
-        anomalies.append({"check": "row_count", "severity": "alert", "detail": "Batch is empty (0 rows)"})
+        anomalies.append(
+            {"check": "row_count", "severity": "alert", "detail": "Batch is empty (0 rows)"}
+        )
         return anomalies
 
     for col in feature_cols:
         if col not in df.columns:
-            anomalies.append({"check": f"missing_col:{col}", "severity": "alert", "detail": "Column absent"})
+            anomalies.append(
+                {"check": f"missing_col:{col}", "severity": "alert", "detail": "Column absent"}
+            )
             continue
         null_rate = float(df[col].isna().mean())
         if null_rate > 0.01:
@@ -109,13 +113,19 @@ def simulate_drifted_batch(reference_df: pd.DataFrame, seed: int = 42) -> pd.Dat
     """Create a realistic macro + fraud-surge drifted batch to verify alert triggering."""
     rng = np.random.default_rng(seed)
     drifted = reference_df.copy()
-    drifted["credit_score"] = np.clip(drifted["credit_score"] - 65.0 + rng.normal(0, 12, len(drifted)), 300.0, 850.0)
+    drifted["credit_score"] = np.clip(
+        drifted["credit_score"] - 65.0 + rng.normal(0, 12, len(drifted)), 300.0, 850.0
+    )
     drifted["credit_utilization"] = np.clip(drifted["credit_utilization"] + 0.24, 0.01, 0.99)
     drifted["inquiries_6m"] = drifted["inquiries_6m"] + 2.0
     drifted["tx_count_30d"] = drifted["tx_count_30d"] + 3
-    drifted["tx_high_risk_mcc_ratio_90d"] = np.clip(drifted["tx_high_risk_mcc_ratio_90d"] * 2.5 + 0.12, 0.0, 1.0)
+    drifted["tx_high_risk_mcc_ratio_90d"] = np.clip(
+        drifted["tx_high_risk_mcc_ratio_90d"] * 2.5 + 0.12, 0.0, 1.0
+    )
     drifted["loan_amount"] = drifted["loan_amount"] * 1.35
-    drifted["loan_to_income_ratio"] = drifted["loan_amount"] / np.maximum(drifted["income_annual"], 1.0)
+    drifted["loan_to_income_ratio"] = drifted["loan_amount"] / np.maximum(
+        drifted["income_annual"], 1.0
+    )
     return drifted
 
 
@@ -166,7 +176,11 @@ def evaluate_drift(
         cur_scores = bundle["model"].predict_proba(current_df[m_cols])[:, 1]
         s_psi = compute_psi(ref_scores, cur_scores)
         s_ks, s_p = compute_ks(ref_scores, cur_scores)
-        s_status = "alert" if (s_psi >= psi_alert or (s_ks >= ks_alert and s_p < 0.01)) else ("warning" if s_psi >= psi_warn else "ok")
+        s_status = (
+            "alert"
+            if (s_psi >= psi_alert or (s_ks >= ks_alert and s_p < 0.01))
+            else ("warning" if s_psi >= psi_warn else "ok")
+        )
         score_drift = {
             "evaluated": True,
             "model_name": bundle["model_name"],
@@ -199,7 +213,9 @@ def evaluate_drift(
     }
 
 
-def write_drift_reports(report: dict[str, Any], output_dir: Path, prefix: str = "drift_report") -> tuple[Path, Path]:
+def write_drift_reports(
+    report: dict[str, Any], output_dir: Path, prefix: str = "drift_report"
+) -> tuple[Path, Path]:
     """Write Markdown and HTML drift monitoring reports."""
     output_dir.mkdir(parents=True, exist_ok=True)
     md_path = output_dir / f"{prefix}.md"
@@ -294,7 +310,9 @@ def run_monitoring_pipeline(
     bundle_path = art_dir / "models" / "default_lgbm.pkl"
 
     clean_report = evaluate_drift(ref_df, clean_cur_df, feature_cols, model_bundle_path=bundle_path)
-    drifted_report = evaluate_drift(ref_df, drifted_cur_df, feature_cols, model_bundle_path=bundle_path)
+    drifted_report = evaluate_drift(
+        ref_df, drifted_cur_df, feature_cols, model_bundle_path=bundle_path
+    )
 
     write_drift_reports(clean_report, mon_dir, prefix="drift_report_clean")
     md_path, html_path = write_drift_reports(drifted_report, mon_dir, prefix="drift_report")
@@ -318,7 +336,9 @@ def main() -> None:
     parser.add_argument("--features-path", type=Path, default=None)
     parser.add_argument("--artifact-dir", type=Path, default=None)
     args = parser.parse_args()
-    summary = run_monitoring_pipeline(features_path=args.features_path, artifact_dir=args.artifact_dir)
+    summary = run_monitoring_pipeline(
+        features_path=args.features_path, artifact_dir=args.artifact_dir
+    )
     print(json.dumps(summary, indent=2))
 
 

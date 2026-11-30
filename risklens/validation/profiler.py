@@ -79,7 +79,9 @@ def write_profile_report(
         "",
     ]
     for tbl in profiles:
-        lines.append(f"## `{tbl['table']}` ({tbl['row_count']:,} rows, {tbl['column_count']} columns)")
+        lines.append(
+            f"## `{tbl['table']}` ({tbl['row_count']:,} rows, {tbl['column_count']} columns)"
+        )
         lines.append("")
         lines.append("| Column | Dtype | Null Rate | Cardinality | Summary |")
         lines.append("| --- | --- | ---: | ---: | --- |")

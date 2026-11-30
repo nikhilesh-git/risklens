@@ -176,7 +176,9 @@ def run_rag_evaluation(
         "benchmarks": benchmarks,
         "optional_generation_eval": optional_gen,
     }
-    (rag_art_dir / "rag_eval_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (rag_art_dir / "rag_eval_report.json").write_text(
+        json.dumps(report, indent=2), encoding="utf-8"
+    )
 
     md_lines = [
         "# RiskLens RAG Offline Evaluation Report",
@@ -196,7 +198,9 @@ def run_rag_evaluation(
     md_lines.append("")
     (rag_art_dir / "rag_eval_report.md").write_text("\n".join(md_lines), encoding="utf-8")
 
-    logger.info("RAG evaluation complete", extra={"extra_fields": {"gate_passed": gate_passed, **primary}})
+    logger.info(
+        "RAG evaluation complete", extra={"extra_fields": {"gate_passed": gate_passed, **primary}}
+    )
     enforce_rag_gate(report, min_hybrid_recall5=min_hybrid_recall5)
     return report
 

@@ -21,6 +21,7 @@ def is_spark_available() -> bool:
         if res.returncode != 0:
             return False
         import pyspark  # noqa: F401
+
         return True
     except Exception:
         return False
@@ -62,10 +63,15 @@ def compute_features_spark(
         )
 
         # Bureau LAG trend & latest pre-app snapshot
-        w_bur_lag = Window.partitionBy("customer_id").orderBy(F.col("snap_ts").asc(), F.col("snapshot_id").asc())
+        w_bur_lag = Window.partitionBy("customer_id").orderBy(
+            F.col("snap_ts").asc(), F.col("snapshot_id").asc()
+        )
         bur_trend = bureau.withColumn(
             "delinquency_trend_30d",
-            F.coalesce(F.col("delinquency_30d_count") - F.lag("delinquency_30d_count").over(w_bur_lag), F.lit(0.0)),
+            F.coalesce(
+                F.col("delinquency_30d_count") - F.lag("delinquency_30d_count").over(w_bur_lag),
+                F.lit(0.0),
+            ),
         )
 
         w_latest = Window.partitionBy("application_id").orderBy(F.col("snap_ts").desc())
@@ -92,21 +98,31 @@ def compute_features_spark(
             apps.select("application_id", "customer_id", "app_ts")
             .join(transactions, on="customer_id", how="inner")
             .where(F.col("tx_ts") < F.col("app_ts"))
-            .withColumn("days_ago", (F.unix_timestamp("app_ts") - F.unix_timestamp("tx_ts")) / F.lit(86400.0))
+            .withColumn(
+                "days_ago",
+                (F.unix_timestamp("app_ts") - F.unix_timestamp("tx_ts")) / F.lit(86400.0),
+            )
         )
         tx_agg = tx_joined.groupBy("application_id").agg(
             F.sum(F.when(F.col("days_ago") <= 30.0, 1).otherwise(0)).alias("tx_count_30d"),
-            F.sum(F.when(F.col("days_ago") <= 30.0, F.col("amount")).otherwise(0.0)).alias("tx_spend_30d"),
+            F.sum(F.when(F.col("days_ago") <= 30.0, F.col("amount")).otherwise(0.0)).alias(
+                "tx_spend_30d"
+            ),
             F.sum(F.when(F.col("days_ago") <= 90.0, 1).otherwise(0)).alias("tx_count_90d"),
-            F.sum(F.when(F.col("days_ago") <= 90.0, F.col("amount")).otherwise(0.0)).alias("tx_spend_90d"),
+            F.sum(F.when(F.col("days_ago") <= 90.0, F.col("amount")).otherwise(0.0)).alias(
+                "tx_spend_90d"
+            ),
             F.sum(
                 F.when(
-                    (F.col("days_ago") <= 90.0) & F.col("merchant_category").isin("gambling", "crypto_exchange"),
+                    (F.col("days_ago") <= 90.0)
+                    & F.col("merchant_category").isin("gambling", "crypto_exchange"),
                     F.col("amount"),
                 ).otherwise(0.0)
             ).alias("_hr_spend_90d"),
             F.sum(
-                F.when((F.col("days_ago") <= 90.0) & (F.col("is_international") == 1), 1).otherwise(0)
+                F.when((F.col("days_ago") <= 90.0) & (F.col("is_international") == 1), 1).otherwise(
+                    0
+                )
             ).alias("_intl_count_90d"),
             F.countDistinct(F.when(F.col("days_ago") <= 90.0, F.col("device_id"))).alias(
                 "tx_distinct_devices_90d"
@@ -126,7 +142,10 @@ def compute_features_spark(
         crm_agg = (
             apps.select("application_id", "customer_id", "app_ts")
             .join(crm.withColumn("_sev", crm_sev), on="customer_id", how="inner")
-            .withColumn("crm_days", (F.unix_timestamp("app_ts") - F.unix_timestamp("crm_ts")) / F.lit(86400.0))
+            .withColumn(
+                "crm_days",
+                (F.unix_timestamp("app_ts") - F.unix_timestamp("crm_ts")) / F.lit(86400.0),
+            )
             .where((F.col("crm_days") > 0.0) & (F.col("crm_days") <= 90.0))
             .groupBy("application_id")
             .agg(
@@ -152,13 +171,18 @@ def compute_features_spark(
                 (F.col("loan_amount") / F.greatest(F.col("income_annual"), F.lit(1.0))).alias(
                     "loan_to_income_ratio"
                 ),
-                F.when(F.col("ip_region") != F.col("region"), 1).otherwise(0).alias("ip_region_mismatch"),
+                F.when(F.col("ip_region") != F.col("region"), 1)
+                .otherwise(0)
+                .alias("ip_region_mismatch"),
                 F.coalesce(F.col("tx_count_30d"), F.lit(0)).cast("long").alias("tx_count_30d"),
                 F.coalesce(F.col("tx_spend_30d"), F.lit(0.0)).alias("tx_spend_30d"),
                 F.coalesce(F.col("tx_count_90d"), F.lit(0)).cast("long").alias("tx_count_90d"),
                 F.coalesce(F.col("tx_spend_90d"), F.lit(0.0)).alias("tx_spend_90d"),
                 F.when(F.coalesce(F.col("tx_count_90d"), F.lit(0)) == 0, F.lit(0.0))
-                .otherwise(F.coalesce(F.col("tx_count_30d"), F.lit(0)) / (F.col("tx_count_90d") / F.lit(3.0)))
+                .otherwise(
+                    F.coalesce(F.col("tx_count_30d"), F.lit(0))
+                    / (F.col("tx_count_90d") / F.lit(3.0))
+                )
                 .alias("tx_velocity_ratio_30d_90d"),
                 F.when(F.coalesce(F.col("tx_spend_90d"), F.lit(0.0)) <= 0.0, F.lit(0.0))
                 .otherwise(F.col("_hr_spend_90d") / F.col("tx_spend_90d"))
@@ -172,16 +196,26 @@ def compute_features_spark(
                 F.coalesce(F.col("days_since_last_tx"), F.lit(999.0)).alias("days_since_last_tx"),
                 F.coalesce(F.col("credit_score"), F.lit(650.0)).alias("credit_score"),
                 F.coalesce(F.col("credit_utilization"), F.lit(0.35)).alias("credit_utilization"),
-                F.coalesce(F.col("delinquency_30d_count"), F.lit(0.0)).alias("delinquency_30d_count"),
-                F.coalesce(F.col("delinquency_90d_count"), F.lit(0.0)).alias("delinquency_90d_count"),
+                F.coalesce(F.col("delinquency_30d_count"), F.lit(0.0)).alias(
+                    "delinquency_30d_count"
+                ),
+                F.coalesce(F.col("delinquency_90d_count"), F.lit(0.0)).alias(
+                    "delinquency_90d_count"
+                ),
                 F.coalesce(F.col("inquiries_6m"), F.lit(0.0)).alias("inquiries_6m"),
                 (
                     F.coalesce(F.col("total_debt"), F.lit(0.0))
                     / F.greatest(F.col("income_annual"), F.lit(1.0))
                 ).alias("debt_to_income_ratio"),
-                F.coalesce(F.col("delinquency_trend_30d"), F.lit(0.0)).alias("delinquency_trend_30d"),
-                F.coalesce(F.col("crm_contact_count_90d"), F.lit(0)).cast("long").alias("crm_contact_count_90d"),
-                F.coalesce(F.col("crm_max_severity_90d"), F.lit(0)).cast("long").alias("crm_max_severity_90d"),
+                F.coalesce(F.col("delinquency_trend_30d"), F.lit(0.0)).alias(
+                    "delinquency_trend_30d"
+                ),
+                F.coalesce(F.col("crm_contact_count_90d"), F.lit(0))
+                .cast("long")
+                .alias("crm_contact_count_90d"),
+                F.coalesce(F.col("crm_max_severity_90d"), F.lit(0))
+                .cast("long")
+                .alias("crm_max_severity_90d"),
             )
             .orderBy(F.col("application_timestamp").asc(), F.col("application_id").asc())
         )

@@ -81,9 +81,9 @@ def test_point_in_time_no_future_leakage(validated_small_dir: Path) -> None:
 
     # Inject future transactions & future bureau snapshot AFTER application_timestamp
     target_row = apps.iloc[0]
-    future_ts = (pd.to_datetime(target_row["application_timestamp"], utc=True) + pd.Timedelta(days=5)).strftime(
-        "%Y-%m-%dT%H:%M:%SZ"
-    )
+    future_ts = (
+        pd.to_datetime(target_row["application_timestamp"], utc=True) + pd.Timedelta(days=5)
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
     future_tx = pd.DataFrame(
         [
             {
@@ -127,7 +127,9 @@ def test_point_in_time_no_future_leakage(validated_small_dir: Path) -> None:
     pd.testing.assert_frame_equal(baseline, perturbed)
 
 
-@pytest.mark.skipif(not is_spark_available(), reason="Java runtime not installed on host for local PySpark")
+@pytest.mark.skipif(
+    not is_spark_available(), reason="Java runtime not installed on host for local PySpark"
+)
 def test_pyspark_vs_pandas_feature_parity(validated_small_dir: Path) -> None:
     spark_df = compute_features_spark(processed_dir=validated_small_dir)
     pandas_df = compute_features_pandas(

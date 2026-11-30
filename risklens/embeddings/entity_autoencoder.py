@@ -107,9 +107,9 @@ def prepare_customer_behavior_frame(
         last_merchant=("merchant_id", "last"),
     )
 
-    merged = customers_df[
-        ["customer_id", "income_annual", "region", "primary_device_hash"]
-    ].merge(tx_agg, on="customer_id", how="left")
+    merged = customers_df[["customer_id", "income_annual", "region", "primary_device_hash"]].merge(
+        tx_agg, on="customer_id", how="left"
+    )
 
     merged["log_income"] = np.log1p(np.maximum(merged["income_annual"].astype(float), 0.0))
     for col in [
@@ -170,13 +170,17 @@ def train_entity_embeddings(
     ]
     cont_raw = df[cont_cols].to_numpy(dtype=np.float32)
     mean = cont_raw.mean(axis=0, keepdims=True)
-    std = np.where(cont_raw.std(axis=0, keepdims=True) < 1e-6, 1.0, cont_raw.std(axis=0, keepdims=True))
+    std = np.where(
+        cont_raw.std(axis=0, keepdims=True) < 1e-6, 1.0, cont_raw.std(axis=0, keepdims=True)
+    )
     cont_norm = (cont_raw - mean) / std
 
     cat_t = torch.from_numpy(cat_arr)
     cont_t = torch.from_numpy(cont_norm)
     dataset = TensorDataset(cat_t, cont_t)
-    loader = DataLoader(dataset, batch_size=min(batch_size, max(16, len(df))), shuffle=True, drop_last=False)
+    loader = DataLoader(
+        dataset, batch_size=min(batch_size, max(16, len(df))), shuffle=True, drop_last=False
+    )
 
     model = EntityBehaviorAutoencoder(
         n_cats=len(MERCHANT_CATEGORIES),

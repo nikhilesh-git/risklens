@@ -66,7 +66,9 @@ def test_fastapi_endpoints_rbac_and_audit_log(
         assert h_body["policy_chunks_indexed"] > 0
 
         # 2. /score single & batch + validation check
-        sample_custs = pd.read_parquet(proc_dir / "customers.parquet")["customer_id"].head(2).tolist()
+        sample_custs = (
+            pd.read_parquet(proc_dir / "customers.parquet")["customer_id"].head(2).tolist()
+        )
         single_resp = client.post(
             "/score",
             json={
@@ -81,14 +83,26 @@ def test_fastapi_endpoints_rbac_and_audit_log(
         )
         assert single_resp.status_code == 200
         assert single_resp.json()["count"] == 1
-        assert single_resp.json()["results"][0]["decision"] in {"approve", "manual_review", "decline"}
+        assert single_resp.json()["results"][0]["decision"] in {
+            "approve",
+            "manual_review",
+            "decline",
+        }
 
         batch_resp = client.post(
             "/score",
             json={
                 "items": [
-                    {"application_id": "app_b1", "customer_id": sample_custs[0], "loan_amount": 8000.0},
-                    {"application_id": "app_b2", "customer_id": sample_custs[1], "loan_amount": 25000.0},
+                    {
+                        "application_id": "app_b1",
+                        "customer_id": sample_custs[0],
+                        "loan_amount": 8000.0,
+                    },
+                    {
+                        "application_id": "app_b2",
+                        "customer_id": sample_custs[1],
+                        "loan_amount": 25000.0,
+                    },
                 ]
             },
         )
@@ -97,7 +111,11 @@ def test_fastapi_endpoints_rbac_and_audit_log(
 
         invalid_resp = client.post(
             "/score",
-            json={"application_id": "app_bad", "customer_id": sample_custs[0], "loan_amount": -500.0},
+            json={
+                "application_id": "app_bad",
+                "customer_id": sample_custs[0],
+                "loan_amount": -500.0,
+            },
         )
         assert invalid_resp.status_code == 422
 
@@ -112,7 +130,9 @@ def test_fastapi_endpoints_rbac_and_audit_log(
             },
         )
         assert coll_resp.status_code == 200
-        assert all(c["access_level"] != "fraud_investigation_only" for c in coll_resp.json()["chunks"])
+        assert all(
+            c["access_level"] != "fraud_investigation_only" for c in coll_resp.json()["chunks"]
+        )
 
         fraud_resp = client.post(
             "/retrieve",
@@ -124,7 +144,9 @@ def test_fastapi_endpoints_rbac_and_audit_log(
             },
         )
         assert fraud_resp.status_code == 200
-        assert any(c["access_level"] == "fraud_investigation_only" for c in fraud_resp.json()["chunks"])
+        assert any(
+            c["access_level"] == "fraud_investigation_only" for c in fraud_resp.json()["chunks"]
+        )
 
     # 4. Audit log persistence check
     engine = get_engine(db_url)

@@ -1,8 +1,6 @@
-# RiskLens — Credit Risk & Fraud Data Intelligence Platform
+# RiskLens — End-to-End Credit Risk & Fraud Data Intelligence Platform
 
-**RiskLens** is an end-to-end, reproducible Data Intelligence platform for consumer lending credit risk, fraud-ring detection, and policy retrieval (RAG). Designed with strict point-in-time feature discipline, automated leakage gates, MLflow tracking, drift monitoring, RBAC-enforced hybrid retrieval, and FastAPI serving.
-
-> All reported numbers in [`RESULTS.md`](RESULTS.md) come directly from executed runs on the seeded 200,000-customer synthetic dataset (`seed=42`).
+RiskLens is a reproducible, production-structured Data Intelligence platform for **credit default risk**, **entity-resolution fraud detection**, and **RBAC-enforced policy retrieval (RAG)**. It covers raw data validation and quarantine, point-in-time SQL/PySpark feature engineering, automated leakage gates, MLflow experiment tracking and registry transitions, NetworkX fraud-ring graphs, PyTorch + sentence-transformer FAISS embeddings, offline-evaluated hybrid RAG, drift monitoring, Prefect orchestration, and FastAPI serving with SQL audit logging.
 
 ---
 
@@ -10,77 +8,97 @@
 
 ```mermaid
 flowchart LR
-    GEN["Synthetic Data Generator (200k customers + 60 SOPs)"] --> VAL["Pandera Validation, Profiling & Quarantine"]
-    VAL --> SQL["SQL & PySpark Point-in-Time Features"]
-    VAL --> GRAPH["NetworkX Entity Resolution & Fraud Rings"]
-    VAL --> EMB["CRM MiniLM + PyTorch Entity Autoencoder -> FAISS"]
-    SQL --> TRAIN["LightGBM Training + Leakage Gate + MLflow Registry"]
+    RAW["Synthetic Data Generator<br/>(200k customers, tx, bureau, CRM, apps, 60 SOPs)"] --> VAL["Pandera Validation & Profiler<br/>(Quarantine Table)"]
+    VAL --> FEAT["Point-in-Time Features<br/>(PostgreSQL SQL + PySpark + Pandas + YAML Registry)"]
+    VAL --> GRAPH["NetworkX Entity Resolution<br/>(Connected-Component Fraud Rings)"]
+    VAL --> EMB["Embeddings & FAISS<br/>(MiniLM CRM + PyTorch Entity Autoencoder)"]
+    FEAT --> TRAIN["LightGBM + Leakage Gate<br/>(Time Split, MLflow Tracking & Registry)"]
     GRAPH --> TRAIN
-    VAL --> RAG["Dual Chunkers + BM25/FAISS Hybrid RRF + RBAC"]
-    TRAIN --> API["FastAPI /score & /retrieve + SQL Audit Log"]
+    VAL --> RAG["Hybrid Policy RAG<br/>(BM25 + FAISS + RRF + RBAC Filter)"]
+    TRAIN --> API["FastAPI Serving<br/>(/score, /retrieve, /health + SQL Audit Log)"]
     RAG --> API
-    TRAIN --> MON["PSI/KS Drift & Anomaly Monitoring"]
-    PREFECT["Prefect Flows (Nightly / Train / Monitor)"] -.-> VAL
-    PREFECT -.-> TRAIN
-    PREFECT -.-> MON
+    GRAPH --> API
+    TRAIN --> MON["Drift & Anomaly Monitor<br/>(PSI / KS + HTML & MD Reports)"]
+    PREF["Prefect Orchestration<br/>(Nightly, Training, Monitoring Flows)"] -.-> VAL
+    PREF -.-> TRAIN
+    PREF -.-> MON
 ```
 
 ---
 
-## Verified Highlights (200k-Customer Run)
-
-See [`RESULTS.md`](RESULTS.md) for full tables and run metadata:
-
-- **Data Validation & Quarantine**: Validated 200,500 customers, 1,203,000 transactions, 300,750 bureau snapshots, 70,175 CRM logs, and 130,325 loan applications (`7.75%` default, `1.12%` fraud); quarantined **9,500** injected bad rows into `validation_quarantine`.
-- **Graph Fraud-Ring Lift**: NetworkX detected **400** connected-component rings (`2,211` members flagged). Adding the 6 graph features lifted fraud `test ROC-AUC` from **0.6611** (`fraud_lgbm_baseline`) to **0.7422** (`fraud_lgbm_with_graph`) and `Recall@5% budget` from **0.3857** to **0.4714**.
-- **Default Model (`default_lgbm`)**: Strict time-based test split achieved `ROC-AUC = 0.7726`, `KS = 0.4175`, `PR-AUC = 0.2399`, `Brier = 0.0685`, `ECE = 0.0351`.
-- **Automated Leakage Gate**: `check_for_leakage` blocks `post_app_recovery_score` (both by policy/allowlist and univariate statistical separation).
-- **Embeddings & Lineage**: Generated `69,825` CRM text vectors (`sentence-transformers/all-MiniLM-L6-v2`, 384-dim) and `199,500` PyTorch `EntityBehaviorAutoencoder` vectors (32-dim, final loss `0.0059`), indexed in versioned FAISS `IndexFlatIP` artifacts with `lineage.json`.
-- **Hybrid RAG & RBAC Gate (90 Questions)**: `section_aware` + `hybrid` (BM25 + FAISS RRF) achieved `Recall@1 = 0.8667`, `Recall@5 = 1.0000`, `MRR = 0.9296`, `nDCG@5 = 0.9479`, and **0 RBAC leaks** (`collections_agent` never retrieves `fraud_investigation_only` SOPs).
-- **Drift Monitoring**: Clean test split triggered `alert=False`; simulated drifted batch triggered `alert=True` across 7 features (`default_lgbm` score `PSI = 1.5701`, `KS = 0.4918`).
-- **FastAPI Serving Latency (100 iterations)**: `POST /score` single `p50=19.71ms` (`p95=21.81ms`), `POST /score` batch-10 `p50=16.02ms` (`p95=17.87ms`), `POST /retrieve` hybrid `p50=31.68ms` (`p95=34.71ms`).
+## Tech Stack
+- **Data & Compute**: Python 3.11+ (3.11 in Docker, verified locally on 3.13), PostgreSQL 16 (with SQLite local test compatibility), pandas, PySpark (local mode), Pandera, NetworkX
+- **ML & Deep Learning**: LightGBM, scikit-learn, SciPy, PyTorch, MLflow
+- **Retrieval & Context Engineering**: `sentence-transformers` (`all-MiniLM-L6-v2`), FAISS (`faiss-cpu`), `rank_bm25`, Reciprocal Rank Fusion (RRF), optional local Ollama generation
+- **Serving & Orchestration**: FastAPI, Uvicorn, Pydantic v2, Prefect
+- **Engineering Hygiene**: `pytest`, `ruff`, `black`, `mypy`, `pre-commit`, GitHub Actions CI, Docker Compose
 
 ---
 
 ## Quickstart
 
-### Local Python Environment (`make`)
-
+### Option 1: Docker Compose (PostgreSQL + MLflow + Prefect + FastAPI + OpenJDK/PySpark)
 ```bash
 cp .env.example .env
-make setup
-make e2e          # Runs full 200k pipeline + API load test and writes RESULTS.md
-make test         # Runs pytest suite
-make lint         # Runs ruff, black --check, mypy
-make serve        # Starts FastAPI on http://localhost:8000
+docker compose up -d --build
+curl http://localhost:8000/health
 ```
 
-### Docker Compose Stack (PostgreSQL, MLflow, Prefect, FastAPI + Java 17 for PySpark)
-
+### Option 2: Local Python Environment (`make`)
 ```bash
-docker compose up -d --build
-docker compose exec api python -m scripts.run_e2e --n-customers 200000 --seed 42
+python -m venv .venv
+.venv\Scripts\activate  # or: source .venv/bin/activate
+make setup
+
+# Run the full 200k end-to-end pipeline + local load test (updates RESULTS.md)
+make e2e
+
+# Or run individual stages:
+make generate-data      # Generate 200k customers + 1.2M transactions + 60 SOPs
+make validate           # Pandera schemas, profiling report, quarantine bad rows
+make features           # Generate docs/feature_notes.md + point-in-time features
+make graph              # NetworkX entity resolution + fraud-ring features
+make train              # Leakage gate + time-split LightGBM + MLflow registry
+make embeddings         # MiniLM CRM + PyTorch entity autoencoder + FAISS index
+make rag-eval           # 90-question RAG benchmark + Recall@5 CI gate
+make monitor            # PSI/KS drift + simulated drifted batch alert report
+make serve              # Start FastAPI on :8000
 ```
 
 ---
 
-## Repository Documentation
+## Key Verified Results (`seed=42`, 200k Customers)
 
-- [`RESULTS.md`](RESULTS.md) — Auto-populated metrics from executed runs
-- [`docs/feature_notes.md`](docs/feature_notes.md) — Auto-generated feature definitions & leakage-safe cutoff rules from [`risklens/features/registry.yaml`](risklens/features/registry.yaml)
-- [`docs/dataset_cards/`](docs/dataset_cards/customers.md) — Dataset cards for `customers`, `transactions`, `credit_bureau`, `crm_collections`, `loan_applications`, and `policies`
-- [`docs/runbook.md`](docs/runbook.md) — Pipeline SOPs and incident response playbook
-- [`docs/release_checklist.md`](docs/release_checklist.md) — Pre-release verification checklist
+All numbers below are from a real executed run (`scripts/run_e2e.py`) and recorded in [`RESULTS.md`](RESULTS.md):
+
+- **Data Quarantine**: 9,500 injected faulty/duplicate rows caught and quarantined across 1,904,810 generated rows (`200,500` customers, `1,203,000` transactions, `300,750` bureau snapshots, `70,175` CRM notes, `130,325` applications, `60` SOPs).
+- **Default & Fraud Models (Strict Time-Based Test Split, n=19,410)**:
+  - `default_lgbm` (23 features): **ROC-AUC 0.7726**, PR-AUC 0.2399, KS 0.4175, Precision@10% 0.2828, ECE 0.0351.
+  - `fraud_lgbm_baseline` (23 features): ROC-AUC 0.6611, PR-AUC 0.1892, KS 0.3436, Recall@5% 0.3857.
+  - `fraud_lgbm_with_graph` (29 features, +6 NetworkX ring features): **ROC-AUC 0.7422 (+0.0811 lift)**, **PR-AUC 0.2401**, **KS 0.4521**, **Recall@5% 0.4714**.
+- **Automated Leakage Gate**: Explicitly catches and blocks the planted post-application feature `post_app_recovery_score` (both by prefix/registry rules and statistical target separation).
+- **Hybrid RAG (90 Labelled Questions, `section_aware` chunking)**:
+  - BM25: Recall@1 `0.8222`, Recall@5 `1.0000`, MRR `0.8907`, nDCG@5 `0.9184`.
+  - Dense (`all-MiniLM-L6-v2` + FAISS): Recall@1 `0.9000`, Recall@5 `1.0000`, MRR `0.9343`, nDCG@5 `0.9506`.
+  - Hybrid (BM25 + FAISS RRF): Recall@1 `0.8667`, **Recall@5 `1.0000`**, MRR `0.9296`, nDCG@5 `0.9479`, **0 RBAC leaks**.
+- **Drift Monitoring**: Clean test split passes (`alert=False`); simulated drifted batch triggers `alert=True` (7 drifted features, `default_lgbm` score PSI `1.5701`, KS `0.4918`).
+- **FastAPI Local Load Test (100 iterations / 300 calls)**:
+  - `POST /score` (single): p50 `13.72 ms`, p95 `16.01 ms`
+  - `POST /score` (batch=10): p50 `11.60 ms`, p95 `13.25 ms`
+  - `POST /retrieve` (hybrid): p50 `23.25 ms`, p95 `26.70 ms`
+
+---
+
+## Documentation & Governance
+- **Verified Run Metrics**: [`RESULTS.md`](RESULTS.md)
+- **Feature Registry & Auto-Generated Notes**: [`risklens/features/registry.yaml`](risklens/features/registry.yaml) & [`docs/feature_notes.md`](docs/feature_notes.md)
+- **Dataset Cards**: [`docs/dataset_cards/`](docs/dataset_cards/) (`customers.md`, `transactions.md`, `credit_bureau.md`, `crm_collections.md`, `loan_applications.md`, `policies.md`)
+- **Operations Runbook & Release Checklist**: [`docs/runbook.md`](docs/runbook.md), [`docs/release_checklist.md`](docs/release_checklist.md)
 
 ---
 
 ## Limitations & Ethics
-
-- **Synthetic Data Only**: Every customer, transaction, bureau snapshot, CRM note, loan outcome, and policy document is synthetically generated by `data/generate_synthetic.py`. No real borrower records or PII are used.
-- **Privacy Controls**: Identifiers (`customer_id`, `phone_hash`, `address_hash`, `primary_device_hash`) use salted HMAC-SHA256 hashing (`risklens/privacy.py`), and API responses/audit logs mask customer identifiers.
-- **Model Scope & Fairness**: Synthetic risk scores are for engineering demonstration only and are not calibrated or approved for live credit underwriting without disparate-impact testing and regulatory governance.
-
-## Future Work
-
-- Live PostgreSQL + Docker Compose multi-service execution in environments with a running Docker daemon, and local PySpark parity verification on hosts with OpenJDK 17 installed (currently verified in Linux CI / Docker image).
-- Optional Ollama LLM answer-faithfulness scoring enabled when a local Ollama daemon (`OLLAMA_BASE_URL`) is running alongside the platform.
+- **Synthetic Data Only**: All borrower profiles, transactions, bureau snapshots, CRM notes, and policy SOPs are synthetically generated (`data/generate_synthetic.py`). Model scores and metrics reflect synthetic relationships and must not be treated as calibrated for production underwriting without real portfolio validation.
+- **No PII & Privacy Controls**: No real personally identifiable information is used anywhere in the repository. Synthetic identifiers (`phone_hash`, `address_hash`, `primary_device_hash`, `customer_id`) are salted HMAC-SHA256 hashes (`risklens/privacy.py`), and API audit logs mask customer identifiers prior to persistence.
+- **Access Control & Fairness**: Policy retrieval enforces fail-closed role-based access (`collections_agent` cannot retrieve `fraud_investigation_only` SOPs), and segmented error analysis reports slice performance across credit score, income, and activity bands to surface disparate failure modes.
+- **Future Work**: Live Docker Compose multi-container integration execution (`postgres` + `mlflow` + `prefect` + `api` simultaneously) and PySpark parity verification on a Java-enabled host/CI runner (`test_pyspark_vs_pandas_feature_parity` skipped on the local Windows host lacking a JDK, enabled in GitHub Actions `ubuntu-latest` CI and `Dockerfile`).

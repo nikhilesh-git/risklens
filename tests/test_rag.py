@@ -42,7 +42,9 @@ def test_chunking_strategies_and_rbac_isolation(small_dataset_dir: Path) -> None
     assert any(h.chunk.access_level == "fraud_investigation_only" for h in fraud_hits)
 
     # Grounding prompt emits citations when chunks exist and 'Not found' when empty
-    ans_ok = generate_grounded_answer("What is the hold code?", fraud_hits, role="fraud_investigator")
+    ans_ok = generate_grounded_answer(
+        "What is the hold code?", fraud_hits, role="fraud_investigator"
+    )
     assert len(ans_ok["citations"]) >= 1
     assert "[" in ans_ok["answer"]
 

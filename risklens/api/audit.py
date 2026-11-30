@@ -43,8 +43,7 @@ def record_audit_event(
     if engine is None:
         return
 
-    stmt = text(
-        """
+    stmt = text("""
         INSERT INTO api_audit_log (
             request_id, endpoint, caller_role, query_summary,
             returned_doc_ids, latency_ms, status_code, created_at
@@ -52,8 +51,7 @@ def record_audit_event(
             :request_id, :endpoint, :caller_role, :query_summary,
             :returned_doc_ids, :latency_ms, :status_code, :created_at
         )
-        """
-    )
+        """)
     with engine.begin() as conn:
         conn.execute(
             stmt,

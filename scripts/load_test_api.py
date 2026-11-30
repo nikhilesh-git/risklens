@@ -71,7 +71,11 @@ def run_api_load_test(
                 "/score",
                 json={
                     "items": [
-                        {"application_id": f"load_b_{i}_{j}", "customer_id": customers[(i + j) % len(customers)], "loan_amount": 10000.0}
+                        {
+                            "application_id": f"load_b_{i}_{j}",
+                            "customer_id": customers[(i + j) % len(customers)],
+                            "loan_amount": 10000.0,
+                        }
                         for j in range(10)
                     ]
                 },

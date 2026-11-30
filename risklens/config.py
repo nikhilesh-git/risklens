@@ -12,9 +12,7 @@ class Settings:
     """Application settings loaded from environment variables."""
 
     project_root: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1])
-    data_dir: Path = field(
-        default_factory=lambda: Path(os.getenv("RISKLENS_DATA_DIR", "data/raw"))
-    )
+    data_dir: Path = field(default_factory=lambda: Path(os.getenv("RISKLENS_DATA_DIR", "data/raw")))
     processed_dir: Path = field(
         default_factory=lambda: Path(os.getenv("RISKLENS_PROCESSED_DIR", "data/processed"))
     )

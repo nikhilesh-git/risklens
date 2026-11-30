@@ -136,7 +136,9 @@ class ServingState:
             "tx_high_risk_mcc_ratio_90d": float(pre.get("tx_high_risk_mcc_ratio_90d", 0.0)),
             "tx_intl_ratio_90d": float(pre.get("tx_intl_ratio_90d", 0.0)),
             "tx_distinct_devices_90d": float(pre.get("tx_distinct_devices_90d", 1.0)),
-            "days_since_last_tx": 0.0 if item.recent_tx_count_1h > 0 else float(pre.get("days_since_last_tx", 999.0)),
+            "days_since_last_tx": (
+                0.0 if item.recent_tx_count_1h > 0 else float(pre.get("days_since_last_tx", 999.0))
+            ),
             "credit_score": float(pre.get("credit_score", 660.0)),
             "credit_utilization": float(pre.get("credit_utilization", 0.35)),
             "delinquency_30d_count": float(pre.get("delinquency_30d_count", 0.0)),
@@ -146,12 +148,24 @@ class ServingState:
             "delinquency_trend_30d": float(pre.get("delinquency_trend_30d", 0.0)),
             "crm_contact_count_90d": float(pre.get("crm_contact_count_90d", 0.0)),
             "crm_max_severity_90d": float(pre.get("crm_max_severity_90d", 0.0)),
-            "graph_component_size": float(graph.get("graph_component_size", pre.get("graph_component_size", 1))),
-            "graph_customer_degree": float(graph.get("graph_customer_degree", pre.get("graph_customer_degree", 3))),
-            "graph_shared_device_count": float(graph.get("graph_shared_device_count", pre.get("graph_shared_device_count", 0))),
-            "graph_shared_phone_count": float(graph.get("graph_shared_phone_count", pre.get("graph_shared_phone_count", 0))),
-            "graph_shared_address_count": float(graph.get("graph_shared_address_count", pre.get("graph_shared_address_count", 0))),
-            "graph_is_ring_member": float(graph.get("graph_is_ring_member", pre.get("graph_is_ring_member", 0))),
+            "graph_component_size": float(
+                graph.get("graph_component_size", pre.get("graph_component_size", 1))
+            ),
+            "graph_customer_degree": float(
+                graph.get("graph_customer_degree", pre.get("graph_customer_degree", 3))
+            ),
+            "graph_shared_device_count": float(
+                graph.get("graph_shared_device_count", pre.get("graph_shared_device_count", 0))
+            ),
+            "graph_shared_phone_count": float(
+                graph.get("graph_shared_phone_count", pre.get("graph_shared_phone_count", 0))
+            ),
+            "graph_shared_address_count": float(
+                graph.get("graph_shared_address_count", pre.get("graph_shared_address_count", 0))
+            ),
+            "graph_is_ring_member": float(
+                graph.get("graph_is_ring_member", pre.get("graph_is_ring_member", 0))
+            ),
         }
         return row
 
@@ -201,8 +215,7 @@ def create_app(
             db_ok = False
 
         loaded = {
-            k: f"{v['model_name']} (feat_v={v['feature_version']})"
-            for k, v in state.models.items()
+            k: f"{v['model_name']} (feat_v={v['feature_version']})" for k, v in state.models.items()
         }
         return HealthResponse(
             status="ok" if db_ok else "degraded",

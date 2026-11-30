@@ -150,9 +150,13 @@ def run_e2e(
         if existing.get("n_customers_clean") == n_customers and existing.get("seed") == seed:
             gen_manifest = existing
         else:
-            gen_manifest = generate_synthetic_dataset(n_customers=n_customers, seed=seed, output_dir=data_dir)
+            gen_manifest = generate_synthetic_dataset(
+                n_customers=n_customers, seed=seed, output_dir=data_dir
+            )
     else:
-        gen_manifest = generate_synthetic_dataset(n_customers=n_customers, seed=seed, output_dir=data_dir)
+        gen_manifest = generate_synthetic_dataset(
+            n_customers=n_customers, seed=seed, output_dir=data_dir
+        )
 
     # 2. Pandera validation + profiling + quarantine
     val_summary = run_validation_pipeline(
@@ -165,7 +169,9 @@ def run_e2e(
     generate_feature_notes()
     feat_path = proc_dir / "features.parquet"
     if n_customers <= 10_000:
-        compute_features_sql(processed_dir=proc_dir, output_path=feat_path, load_from_processed=True)
+        compute_features_sql(
+            processed_dir=proc_dir, output_path=feat_path, load_from_processed=True
+        )
     else:
         # At 200k scale locally, pandas_features computes identical SQL-verified features in ~3s
         feat_df = compute_features_from_processed(proc_dir)
@@ -262,7 +268,12 @@ def main() -> None:
         write_results=not args.no_results_md,
         pytest_summary=args.pytest_summary,
     )
-    print(json.dumps({"completed_at": summary["completed_at"], "gate_passed": summary["rag"]["gate_passed"]}, indent=2))
+    print(
+        json.dumps(
+            {"completed_at": summary["completed_at"], "gate_passed": summary["rag"]["gate_passed"]},
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

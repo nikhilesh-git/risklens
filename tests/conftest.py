@@ -8,6 +8,13 @@ from pathlib import Path
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
+# Pre-load torch and faiss before pytest's assertion rewriter hooks importlib on Windows
+try:
+    import torch  # noqa: F401
+    import faiss  # noqa: F401
+except Exception:
+    pass
+
 import pytest
 
 from data.generate_synthetic import generate_synthetic_dataset

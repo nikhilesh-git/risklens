@@ -1,0 +1,209 @@
+version: "1.0.0"
+feature_set: "risklens_core_v1"
+features:
+  - name: income_annual
+    owner: credit-risk-data
+    description: Customer stated annual income at onboarding.
+    source: customers
+    dtype: float64
+    version: "1.0"
+    window: static
+    leakage_safe_cutoff_rule: "customer.signup_date <= application_timestamp"
+
+  - name: loan_amount
+    owner: underwriting-platform
+    description: Requested loan principal amount in USD.
+    source: loan_applications
+    dtype: float64
+    version: "1.0"
+    window: point_in_time
+    leakage_safe_cutoff_rule: "Captured at application_timestamp submission"
+
+  - name: loan_term_months
+    owner: underwriting-platform
+    description: Requested repayment term in months.
+    source: loan_applications
+    dtype: int64
+    version: "1.0"
+    window: point_in_time
+    leakage_safe_cutoff_rule: "Captured at application_timestamp submission"
+
+  - name: loan_to_income_ratio
+    owner: credit-risk-data
+    description: Ratio of requested loan_amount to annual income.
+    source: loan_applications, customers
+    dtype: float64
+    version: "1.0"
+    window: point_in_time
+    leakage_safe_cutoff_rule: "Uses only application submission amount and pre-app income"
+
+  - name: ip_region_mismatch
+    owner: fraud-intelligence
+    description: Binary flag indicating application ip_region differs from customer home region.
+    source: loan_applications, customers
+    dtype: int64
+    version: "1.0"
+    window: point_in_time
+    leakage_safe_cutoff_rule: "Evaluated strictly at application_timestamp"
+
+  - name: tx_count_30d
+    owner: fraud-intelligence
+    description: Count of customer transactions in trailing 30 days prior to application.
+    source: transactions
+    dtype: int64
+    version: "1.0"
+    window: 30d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 30d AND tx_timestamp < application_timestamp"
+
+  - name: tx_spend_30d
+    owner: credit-risk-data
+    description: Total transaction spend in trailing 30 days prior to application.
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: 30d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 30d AND tx_timestamp < application_timestamp"
+
+  - name: tx_count_90d
+    owner: fraud-intelligence
+    description: Count of customer transactions in trailing 90 days prior to application.
+    source: transactions
+    dtype: int64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 90d AND tx_timestamp < application_timestamp"
+
+  - name: tx_spend_90d
+    owner: credit-risk-data
+    description: Total transaction spend in trailing 90 days prior to application.
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 90d AND tx_timestamp < application_timestamp"
+
+  - name: tx_velocity_ratio_30d_90d
+    owner: fraud-intelligence
+    description: 30-day transaction rate relative to 90-day monthly baseline (tx_count_30d / (tx_count_90d / 3)).
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: 30d/90d
+    leakage_safe_cutoff_rule: "tx_timestamp < application_timestamp"
+
+  - name: tx_high_risk_mcc_ratio_90d
+    owner: credit-risk-data
+    description: Share of 90-day spend in gambling or crypto_exchange merchant categories.
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 90d AND tx_timestamp < application_timestamp"
+
+  - name: tx_intl_ratio_90d
+    owner: fraud-intelligence
+    description: Share of 90-day transactions flagged as international.
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 90d AND tx_timestamp < application_timestamp"
+
+  - name: tx_distinct_devices_90d
+    owner: fraud-intelligence
+    description: Distinct device identifiers observed across customer transactions in trailing 90 days.
+    source: transactions
+    dtype: int64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "tx_timestamp >= application_timestamp - 90d AND tx_timestamp < application_timestamp"
+
+  - name: days_since_last_tx
+    owner: fraud-intelligence
+    description: Elapsed days between most recent pre-application transaction and application_timestamp (999 if none).
+    source: transactions
+    dtype: float64
+    version: "1.0"
+    window: unbounded_past
+    leakage_safe_cutoff_rule: "tx_timestamp < application_timestamp"
+
+  - name: credit_score
+    owner: credit-risk-data
+    description: Most recent bureau credit score observed on or before application_timestamp.
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp (latest via ROW_NUMBER)"
+
+  - name: credit_utilization
+    owner: credit-risk-data
+    description: Most recent bureau revolving credit utilization ratio prior to application.
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp (latest via ROW_NUMBER)"
+
+  - name: delinquency_30d_count
+    owner: credit-risk-data
+    description: Count of 30+ DPD delinquencies on latest pre-application bureau snapshot.
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp"
+
+  - name: delinquency_90d_count
+    owner: credit-risk-data
+    description: Count of 90+ DPD delinquencies on latest pre-application bureau snapshot.
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp"
+
+  - name: inquiries_6m
+    owner: credit-risk-data
+    description: Hard credit inquiries in trailing 6 months from latest pre-application bureau snapshot.
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp"
+
+  - name: debt_to_income_ratio
+    owner: credit-risk-data
+    description: Total bureau debt divided by customer annual income.
+    source: credit_bureau_snapshots, customers
+    dtype: float64
+    version: "1.0"
+    window: latest_asof
+    leakage_safe_cutoff_rule: "snapshot_date <= application_timestamp"
+
+  - name: delinquency_trend_30d
+    owner: credit-risk-data
+    description: Change in 30+ DPD count between latest and previous pre-application bureau snapshots (LAG window).
+    source: credit_bureau_snapshots
+    dtype: float64
+    version: "1.0"
+    window: snapshot_delta
+    leakage_safe_cutoff_rule: "Both current and lagged snapshots satisfy snapshot_date <= application_timestamp"
+
+  - name: crm_contact_count_90d
+    owner: collections-analytics
+    description: Count of CRM/collections interactions in trailing 90 days prior to application.
+    source: crm_collections
+    dtype: int64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "event_timestamp >= application_timestamp - 90d AND event_timestamp < application_timestamp"
+
+  - name: crm_max_severity_90d
+    owner: collections-analytics
+    description: Maximum collections severity tier (0=none .. 4=hardship) observed in 90d prior to application.
+    source: crm_collections
+    dtype: int64
+    version: "1.0"
+    window: 90d
+    leakage_safe_cutoff_rule: "event_timestamp >= application_timestamp - 90d AND event_timestamp < application_timestamp"

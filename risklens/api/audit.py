@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import Engine, text
 
@@ -23,7 +23,7 @@ def record_audit_event(
     status_code: int = 200,
 ) -> None:
     """Persist API traceability record into api_audit_log and emit structured log."""
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     doc_ids_json = json.dumps(returned_doc_ids)
 
     logger.info(

@@ -28,7 +28,7 @@ def _date_check(name: str = "valid_iso_date_range") -> pa.Check:
     return pa.Check(
         lambda s: _valid_date_series(s),
         name=name,
-        error=f"Invalid or out-of-range timestamp/date (expected 2020..2026)",
+        error="Invalid or out-of-range timestamp/date (expected 2020..2026)",
     )
 
 

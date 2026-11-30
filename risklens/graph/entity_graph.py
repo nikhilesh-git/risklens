@@ -24,6 +24,7 @@ def build_entity_graph(
         customers_df["primary_device_hash"],
         customers_df["phone_hash"],
         customers_df["address_hash"],
+        strict=True,
     ):
         cnode = f"cust:{cid}"
         edges.append((cnode, f"dev:{dev}"))
@@ -33,7 +34,7 @@ def build_entity_graph(
     if transactions_df is not None and len(transactions_df) > 0:
         # Add unique customer-device pairs observed in transactions
         tx_pairs = transactions_df[["customer_id", "device_id"]].drop_duplicates()
-        for cid, dev in zip(tx_pairs["customer_id"], tx_pairs["device_id"]):
+        for cid, dev in zip(tx_pairs["customer_id"], tx_pairs["device_id"], strict=True):
             edges.append((f"cust:{cid}", f"dev:{dev}"))
 
     g.add_edges_from(edges)

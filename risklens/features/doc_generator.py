@@ -14,7 +14,8 @@ from risklens.config import get_settings
 def load_feature_registry(registry_path: Path | None = None) -> dict[str, Any]:
     """Load the YAML feature registry."""
     path = registry_path or (Path(__file__).resolve().parent / "registry.yaml")
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return loaded
 
 
 def get_registered_feature_names(registry_path: Path | None = None) -> list[str]:

@@ -7,7 +7,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Union
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -213,7 +213,7 @@ def create_app(
 
     @app.post("/score", response_model=ScoreResponse)
     def score(
-        payload: Union[ScoreItemInput, BatchScoreRequest],
+        payload: ScoreItemInput | BatchScoreRequest,
         x_caller_role: str = Header(default="underwriter"),
     ) -> ScoreResponse:
         state = _get_state()
@@ -238,6 +238,7 @@ def create_app(
             dp = float(np.clip(def_probs[idx], 0.0, 1.0))
             fp = float(np.clip(frd_probs[idx], 0.0, 1.0))
             is_ring = int(rows[idx]["graph_is_ring_member"])
+            decision: Literal["approve", "manual_review", "decline"]
             if fp >= 0.50 or dp >= 0.65:
                 decision = "decline"
             elif fp >= 0.20 or dp >= 0.35 or is_ring == 1:

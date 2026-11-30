@@ -185,7 +185,7 @@ def compute_features_spark(
             )
             .orderBy(F.col("application_timestamp").asc(), F.col("application_id").asc())
         )
-        pdf = feat_sdf.toPandas()
+        pdf = pd.DataFrame(feat_sdf.toPandas())
     finally:
         spark.stop()
 

@@ -62,6 +62,14 @@ def load_clean_tables_to_db(processed_dir: Path, database_url: str | None = None
     for tbl in tables:
         df = pd.read_parquet(processed_dir / f"{tbl}.parquet")
         write_dataframe(df, tbl, engine, if_exists="replace")
+    with engine.begin() as conn:
+        for idx_sql in [
+            "CREATE INDEX IF NOT EXISTS idx_tx_cust ON transactions (customer_id)",
+            "CREATE INDEX IF NOT EXISTS idx_bur_cust ON credit_bureau_snapshots (customer_id)",
+            "CREATE INDEX IF NOT EXISTS idx_crm_cust ON crm_collections (customer_id)",
+            "CREATE INDEX IF NOT EXISTS idx_app_cust ON loan_applications (customer_id)",
+        ]:
+            conn.execute(text(idx_sql))
 
 
 def compute_features_sql(

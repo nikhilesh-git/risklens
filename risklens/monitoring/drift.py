@@ -6,7 +6,7 @@ import argparse
 import html
 import json
 import pickle
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -187,7 +187,7 @@ def evaluate_drift(
 
     feature_drift.sort(key=lambda r: r["psi"], reverse=True)
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "ref_rows": int(len(reference_df)),
         "cur_rows": int(len(current_df)),
         "alert_triggered": alert_triggered,

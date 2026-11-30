@@ -8,14 +8,14 @@ from typing import Any, Literal
 
 import torch  # isort: skip  # Ensure OpenMP loads cleanly before faiss on Windows
 import faiss  # isort: skip
-
-torch.set_num_threads(1)
-faiss.omp_set_num_threads(1)
 import numpy as np
 from rank_bm25 import BM25Okapi
 
 from risklens.embeddings.text_embeddings import TextEmbedder
 from risklens.rag.chunker import DocumentChunk
+
+torch.set_num_threads(1)
+faiss.omp_set_num_threads(1)
 
 RetrievalMode = Literal["bm25", "dense", "hybrid"]
 
@@ -127,7 +127,9 @@ class HybridPolicyRetriever:
         d_scores_arr, d_idx_arr = self._faiss_index.search(q_emb, fetch_n)
         dense_ranked = [int(i) for i in d_idx_arr[0] if int(i) in auth_set]
         dense_score_map = {
-            int(i): float(s) for i, s in zip(d_idx_arr[0], d_scores_arr[0]) if int(i) in auth_set
+            int(i): float(s)
+            for i, s in zip(d_idx_arr[0], d_scores_arr[0], strict=True)
+            if int(i) in auth_set
         }
 
         if mode == "bm25":

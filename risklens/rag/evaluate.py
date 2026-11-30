@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +51,6 @@ def evaluate_retriever_config(
 
     for q in eval_questions:
         gold_chunks = resolve_gold_chunk_ids(q, chunks)
-        gold_docs = set(q["gold_doc_ids"])
         results = retriever.retrieve(query=q["query"], role=q["role"], top_k=top_k, mode=mode)
         ret_chunks = [r.chunk.chunk_id for r in results]
 
@@ -169,7 +168,7 @@ def run_rag_evaluation(
         }
 
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "eval_question_count": len(eval_questions),
         "min_hybrid_recall5_gate": min_hybrid_recall5,
         "gate_passed": gate_passed,

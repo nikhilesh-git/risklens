@@ -48,7 +48,6 @@ def chunk_fixed_overlap(
 
     chunks: list[tuple[str, str]] = []
     start = 0
-    step = max(1, chunk_size - overlap)
     while start < len(cleaned):
         end = min(len(cleaned), start + chunk_size)
         if end < len(cleaned):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +60,7 @@ def validate_and_quarantine_table(
     clean_df = df.loc[~bad_mask].copy().reset_index(drop=True)
     bad_df = df.loc[bad_mask].copy()
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     quarantine_records = pd.DataFrame(
         {
             "run_id": run_id,
@@ -134,7 +134,7 @@ def run_validation_pipeline(
     json_profile, md_profile = write_profile_report(profiles, art_dir)
     result = {
         "run_id": run_id,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "tables": summaries,
         "total_quarantined": sum(s["quarantined_rows"] for s in summaries),
         "profile_json": str(json_profile),

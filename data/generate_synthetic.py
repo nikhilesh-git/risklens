@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +49,7 @@ def _vec_hex_ids(prefix: str, indices: np.ndarray, salt: str, length: int = 12) 
     # Vectorized-friendly loop using fast blake2b over short strings
     salt_b = salt.encode("utf-8")
     for i, idx in enumerate(indices):
-        h = hashlib.blake2b(f"{prefix}:{idx}".encode("utf-8"), key=salt_b[:16], digest_size=8).hexdigest()
+        h = hashlib.blake2b(f"{prefix}:{idx}".encode(), key=salt_b[:16], digest_size=8).hexdigest()
         out[i] = f"{prefix}_{h[:length]}"
     return out
 
@@ -168,9 +168,9 @@ def _build_policy_body(
             f"hard inquiries in 6 months must route to manual underwriter review within {sla_hours} hours."
         )
         controls = (
-            f"Point-in-time feature cutoffs apply strictly at application_timestamp. Post-application "
-            f"recovery or collections outcomes must never be referenced during underwriting. Override "
-            f"approvals require documented income proof and Senior Credit Officer sign-off."
+            "Point-in-time feature cutoffs apply strictly at application_timestamp. Post-application "
+            "recovery or collections outcomes must never be referenced during underwriting. Override "
+            "approvals require documented income proof and Senior Credit Officer sign-off."
         )
     elif dept == "collections":
         specifics = (
@@ -653,7 +653,7 @@ def generate_synthetic_dataset(
     policies_df.to_json(out_dir / "policy_documents.jsonl", orient="records", lines=True)
 
     manifest = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "seed": seed,
         "n_customers_clean": int(n_customers),
         "n_customers_total": int(len(customers_df)),

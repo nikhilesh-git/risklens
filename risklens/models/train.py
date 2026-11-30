@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import json
 import pickle
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +40,7 @@ GRAPH_FEATURE_NAMES = [
 def _dataframe_sha256(df: pd.DataFrame) -> str:
     """Compute a deterministic hash over row count and schema/sample for data lineage."""
     h = hashlib.sha256()
-    h.update(f"rows={len(df)};cols={list(df.columns)}".encode("utf-8"))
+    h.update(f"rows={len(df)};cols={list(df.columns)}".encode())
     if len(df) > 0:
         sample = df.head(50).to_json(orient="records").encode("utf-8")
         h.update(sample)
@@ -145,8 +145,8 @@ def train_single_target(
         callbacks=[lgb.early_stopping(stopping_rounds=25, verbose=False)],
     )
 
-    val_prob = model.predict_proba(X_val)[:, 1]
-    test_prob = model.predict_proba(X_test)[:, 1]
+    val_prob = np.asarray(model.predict_proba(X_val), dtype=float)[:, 1]
+    test_prob = np.asarray(model.predict_proba(X_test), dtype=float)[:, 1]
     val_metrics = evaluate_predictions(y_val, val_prob, review_budget_frac=review_budget_frac)
     test_metrics = evaluate_predictions(y_test, test_prob, review_budget_frac=review_budget_frac)
 
@@ -163,7 +163,7 @@ def train_single_target(
 
     importances = dict(
         sorted(
-            zip(feature_cols, [int(v) for v in model.feature_importances_]),
+            zip(feature_cols, [int(v) for v in model.feature_importances_], strict=True),
             key=lambda kv: kv[1],
             reverse=True,
         )
@@ -177,7 +177,7 @@ def train_single_target(
         "feature_cols": feature_cols,
         "feature_version": feature_version,
         "data_hash": data_hash,
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "trained_at": datetime.now(UTC).isoformat(),
         "val_metrics": val_metrics,
         "test_metrics": test_metrics,
     }
@@ -198,7 +198,7 @@ def train_single_target(
     # MLflow experiment tracking + model registry
     mlflow.set_experiment(f"risklens-{target_col}")
     registered_model_name = f"risklens-{model_name}"
-    with mlflow.start_run(run_name=f"{model_name}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}") as run:
+    with mlflow.start_run(run_name=f"{model_name}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}") as run:
         mlflow.log_params(
             {
                 **params,

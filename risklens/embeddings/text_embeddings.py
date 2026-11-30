@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Any
 
 import numpy as np
 from sklearn.decomposition import TruncatedSVD
@@ -35,7 +36,7 @@ class TextEmbedder:
         self.prefer_pretrained = prefer_pretrained
         self.fallback_dim = fallback_dim
         self.local_files_only = local_files_only
-        self._st_model = None
+        self._st_model: Any = None
         self._svd: TruncatedSVD | None = None
         self._vectorizer: HashingVectorizer | None = None
         self.active_backend: str = "uninitialized"
@@ -58,7 +59,7 @@ class TextEmbedder:
             self.active_backend = "sentence_transformers"
             return True
         except Exception:
-            self._st_model = None
+            self._st_model: Any = None
             return False
 
     def encode(self, texts: Sequence[str], batch_size: int = 128) -> TextEmbeddingResult:
@@ -73,13 +74,23 @@ class TextEmbedder:
             )
 
         if self._try_load_sentence_transformer() and self._st_model is not None:
-            vecs = self._st_model.encode(
-                text_list,
-                batch_size=batch_size,
-                normalize_embeddings=True,
-                show_progress_bar=False,
-            )
-            arr = np.asarray(vecs, dtype=np.float32)
+            if len(text_list) > 500:
+                unique_texts, inv_idx = np.unique(np.asarray(text_list, dtype=object), return_inverse=True)
+                u_vecs = self._st_model.encode(
+                    unique_texts.tolist(),
+                    batch_size=batch_size,
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                )
+                arr = np.asarray(u_vecs, dtype=np.float32)[inv_idx]
+            else:
+                vecs = self._st_model.encode(
+                    text_list,
+                    batch_size=batch_size,
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                )
+                arr = np.asarray(vecs, dtype=np.float32)
             return TextEmbeddingResult(
                 vectors=arr,
                 backend="sentence_transformers",

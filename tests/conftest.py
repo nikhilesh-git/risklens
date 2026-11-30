@@ -10,8 +10,8 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 # Pre-load torch and faiss before pytest's assertion rewriter hooks importlib on Windows
 try:
-    import torch  # noqa: F401
-    import faiss  # noqa: F401
+    import torch  # isort: skip  # noqa: F401
+    import faiss  # isort: skip  # noqa: F401
 except Exception:
     pass
 

@@ -35,7 +35,7 @@ def build_rag_eval_set(
     questions: list[dict[str, Any]] = []
 
     # 1. 60 document-specific operational threshold / control questions (1 per doc)
-    for idx, row in policies_df.iterrows():
+    for _idx, row in policies_df.iterrows():
         doc_id = str(row["doc_id"])
         title = str(row["title"])
         dept = str(row["department"])

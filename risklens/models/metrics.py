@@ -83,7 +83,7 @@ def evaluate_predictions(
         prob_true, prob_pred = calibration_curve(y_true, y_prob, n_bins=5, strategy="quantile")
         cal_curve = [
             {"pred": round(float(p), 5), "true": round(float(t), 5)}
-            for p, t in zip(prob_pred, prob_true)
+            for p, t in zip(prob_pred, prob_true, strict=True)
         ]
     else:
         cal_curve = []

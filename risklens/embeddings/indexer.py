@@ -5,15 +5,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import torch  # isort: skip  # Load torch OpenMP runtime before faiss on Windows
 import faiss  # isort: skip
-
-torch.set_num_threads(1)
-faiss.omp_set_num_threads(1)
 import numpy as np
 import pandas as pd
 
@@ -21,6 +18,9 @@ from risklens.config import get_settings
 from risklens.embeddings.entity_autoencoder import train_entity_embeddings
 from risklens.embeddings.text_embeddings import TextEmbedder
 from risklens.logging_utils import get_logger
+
+torch.set_num_threads(1)
+faiss.omp_set_num_threads(1)
 
 logger = get_logger(__name__)
 
@@ -30,7 +30,7 @@ def _compute_source_hash(paths: list[Path]) -> str:
     for p in paths:
         if p.exists():
             stat = p.stat()
-            h.update(f"{p.name}:{stat.st_size}".encode("utf-8"))
+            h.update(f"{p.name}:{stat.st_size}".encode())
             with p.open("rb") as f:
                 h.update(f.read(65536))
     return h.hexdigest()[:16]
@@ -56,7 +56,7 @@ def run_embeddings_refresh(
     settings = get_settings()
     proc_dir = processed_dir or settings.resolved_processed_dir
     emb_root = (artifact_dir or settings.resolved_artifact_dir) / "embeddings"
-    ver = version or datetime.now(timezone.utc).strftime("v%Y%m%d_%H%M%S")
+    ver = version or datetime.now(UTC).strftime("v%Y%m%d_%H%M%S")
     ver_dir = emb_root / ver
     ver_dir.mkdir(parents=True, exist_ok=True)
 
@@ -98,7 +98,7 @@ def run_embeddings_refresh(
 
     lineage = {
         "embedding_version": ver,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "source_data_hash": source_hash,
         "crm_embeddings": {
             "model_name": crm_res.model_name,
@@ -145,7 +145,7 @@ def query_similar_customers(
     faiss.normalize_L2(q_vec)
     scores, indices = index.search(q_vec, min(top_k, len(id_map)))
     results = []
-    for score, idx in zip(scores[0], indices[0]):
+    for score, idx in zip(scores[0], indices[0], strict=True):
         if idx >= 0:
             results.append(
                 {

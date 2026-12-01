@@ -1,7 +1,7 @@
 -- RiskLens core relational schema (PostgreSQL 16 native, SQLite-compatible via risklens.db)
 
 CREATE TABLE IF NOT EXISTS customers (
-    customer_id VARCHAR(64) PRIMARY KEY,
+    customer_id VARCHAR(64),
     signup_date VARCHAR(32),
     age_band VARCHAR(16),
     income_annual DOUBLE PRECISION,

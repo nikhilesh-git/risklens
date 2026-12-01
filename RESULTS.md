@@ -61,4 +61,6 @@
 
 ## 8. Test Suite Verification
 
-- **Pytest Summary**: `19 passed, 1 skipped (PySpark parity skipped on Windows host without Java)`
+- **Pytest (Docker Python 3.11 + OpenJDK 21, incl. PySpark parity)**: `20 passed in 48.65s`
+- **Pytest (Windows Host Python 3.13 without JDK)**: `19 passed, 1 skipped`
+- **Docker Compose Live Stack**: `postgres` (healthy, 1,904,810 rows loaded), `mlflow` (HTTP 200), `prefect` (healthy, HTTP 200), `api` (healthy, HTTP 200; live `/score` + `/retrieve` persisted to PostgreSQL `api_audit_log`).

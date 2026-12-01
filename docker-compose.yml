@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-risklens}
       POSTGRES_DB: ${POSTGRES_DB:-risklens}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
@@ -17,6 +17,7 @@ services:
       retries: 10
 
   mlflow:
+    image: risklens-app:latest
     build: .
     command: >
       mlflow server
@@ -25,7 +26,7 @@ services:
       --backend-store-uri postgresql+psycopg://${POSTGRES_USER:-risklens}:${POSTGRES_PASSWORD:-risklens}@postgres:5432/${POSTGRES_DB:-risklens}
       --default-artifact-root /mlruns
     ports:
-      - "5000:5000"
+      - "${MLFLOW_HOST_PORT:-5000}:5000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,10 +34,11 @@ services:
       - mlflow_artifacts:/mlruns
 
   prefect:
+    image: risklens-app:latest
     build: .
     command: prefect server start --host 0.0.0.0 --port 4200
     ports:
-      - "4200:4200"
+      - "${PREFECT_HOST_PORT:-4200}:4200"
     environment:
       PREFECT_SERVER_API_HOST: 0.0.0.0
     healthcheck:
@@ -46,10 +48,11 @@ services:
       retries: 10
 
   api:
+    image: risklens-app:latest
     build: .
     command: uvicorn risklens.api.app:app --host 0.0.0.0 --port 8000
     ports:
-      - "8000:8000"
+      - "${API_HOST_PORT:-8000}:8000"
     environment:
       RISKLENS_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-risklens}:${POSTGRES_PASSWORD:-risklens}@postgres:5432/${POSTGRES_DB:-risklens}
       MLFLOW_TRACKING_URI: http://mlflow:5000

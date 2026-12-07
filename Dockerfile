@@ -21,6 +21,7 @@ COPY data ./data
 COPY sql ./sql
 COPY scripts ./scripts
 COPY docs ./docs
+COPY monitoring ./monitoring
 COPY tests ./tests
 
 RUN pip install --upgrade pip && pip install -e ".[dev]"

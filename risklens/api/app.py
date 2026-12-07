@@ -2,35 +2,72 @@
 
 from __future__ import annotations
 
+import json
 import pickle
+import re
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from risklens.api.audit import record_audit_event
+from risklens.api.audit import (
+    record_ask,
+    record_audit_event,
+    record_eval_run,
+    record_security_event,
+)
+from risklens.api.auth import Authenticator, AuthError, Principal
 from risklens.api.schemas import (
+    AskRequest,
+    AskResponse,
+    AuthorizationFilterOut,
     BatchScoreRequest,
-    HealthResponse,
+    CitationOut,
+    ClaimOut,
+    ConflictOut,
+    EvaluateRequest,
+    EvaluateResponse,
+    EvidenceOut,
+    HealthResponseV2,
     RetrieveChunkOut,
+    RetrievedRefOut,
     RetrieveRequest,
-    RetrieveResponse,
+    RetrieveResponseV2,
     ScoreItemInput,
     ScoreItemOutput,
     ScoreResponse,
 )
 from risklens.config import get_settings
 from risklens.db import ensure_schema, get_engine
+from risklens.guardrails.events import SecurityEvent, log_security_event
+from risklens.guardrails.injection import PromptInjectionDetector
+from risklens.guardrails.pii import SensitiveDataMasker, fingerprint, safe_log_summary
+from risklens.llm.extractive import ExtractiveProvider
+from risklens.llm.factory import build_provider_chain
+from risklens.logging_utils import correlation_id_var, get_logger
+from risklens.monitoring import metrics as m
 from risklens.privacy import mask_identifier
 from risklens.rag.chunker import build_chunks
+from risklens.rag.pipeline import PipelineConfig, RAGPipeline
 from risklens.rag.prompts import generate_grounded_answer
 from risklens.rag.retriever import HybridPolicyRetriever
+
+logger = get_logger("risklens.api")
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+EVAL_ROLES = frozenset({"admin"})
 
 
 class ServingState:
@@ -60,7 +97,46 @@ class ServingState:
 
         self.retriever: HybridPolicyRetriever | None = None
         self.chunk_count: int = 0
+        self.policy_source: str | None = None
         self._load_policy_retriever()
+
+        self.masker = SensitiveDataMasker()
+        self.detector = PromptInjectionDetector(threshold=settings.injection_block_threshold)
+        self.authenticator = Authenticator()
+        self.pipeline: RAGPipeline | None = None
+        self.llm_chain = None
+        if self.retriever is not None:
+            pipeline_cfg = PipelineConfig(
+                top_k=settings.rag_top_k,
+                max_context_chunks=settings.rag_max_context_chunks,
+                max_context_chars=settings.rag_max_context_chars,
+                min_query_coverage=settings.rag_min_query_coverage,
+                min_groundedness=settings.rag_min_groundedness,
+                max_tokens=settings.llm_max_tokens,
+                temperature=settings.llm_temperature,
+            )
+            # Build the pipeline first so the extractive fallback shares its IDF table, then
+            # attach the configured provider chain (primary -> fallback).
+            self.pipeline = RAGPipeline(
+                self.retriever,
+                provider=ExtractiveProvider(),
+                config=pipeline_cfg,
+                masker=self.masker,
+                detector=self.detector,
+                security_sink=self.persist_security_event,
+            )
+            self.llm_chain = build_provider_chain(settings, idf=self.pipeline.idf)
+            self.pipeline.provider = self.llm_chain
+
+        self.eval_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rag-eval")
+        self.eval_jobs: dict[str, dict[str, Any]] = {}
+        self.eval_lock = threading.Lock()
+
+    def persist_security_event(self, event: SecurityEvent) -> None:
+        try:
+            record_security_event(self.engine, event)
+        except Exception:  # noqa: BLE001 - never fail a request because auditing failed
+            logger.error("Failed to persist security event")
 
     def _load_models(self) -> None:
         models_dir = self.art_dir / "models"
@@ -102,11 +178,22 @@ class ServingState:
             pol_path = self.data_dir / "policy_documents.parquet"
         if pol_path.exists():
             policies_df = pd.read_parquet(pol_path)
-            chunks = build_chunks(policies_df, strategy="section_aware")
-            self.retriever = HybridPolicyRetriever(
-                chunks, prefer_pretrained=True, local_files_only=True
-            )
-            self.chunk_count = len(chunks)
+            self.policy_source = str(pol_path.name)
+        else:
+            # Fresh deployments: index the deterministic synthetic SOP corpus so /ask and
+            # /retrieve work before the full data pipeline has been run.
+            from data.generate_synthetic import _generate_policies
+
+            policies_df = _generate_policies()
+            self.policy_source = "generated_default_sops"
+        chunks = build_chunks(policies_df, strategy="section_aware")
+        self.retriever = HybridPolicyRetriever(
+            chunks,
+            prefer_pretrained=True,
+            local_files_only=True,
+            cache_size=get_settings().rag_cache_size,
+        )
+        self.chunk_count = len(chunks)
 
     def build_feature_row(self, item: ScoreItemInput) -> dict[str, float]:
         """Combine precomputed offline features with on-the-fly application & velocity inputs."""
@@ -170,6 +257,14 @@ class ServingState:
         return row
 
 
+def _error(status: int, code: str, message: str, request_id: str | None) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={"error": {"code": code, "message": message, "request_id": request_id}},
+        headers={"X-Request-ID": request_id} if request_id else None,
+    )
+
+
 def create_app(
     database_url: str | None = None,
     processed_dir: Path | None = None,
@@ -178,14 +273,16 @@ def create_app(
 ) -> FastAPI:
     """Construct and configure the RiskLens FastAPI application."""
     state_holder: dict[str, ServingState] = {}
+    init_lock = threading.Lock()
 
     def _get_state() -> ServingState:
-        if "state" not in state_holder:
-            state_holder["state"] = ServingState(
-                database_url=database_url,
-                processed_dir=processed_dir,
-                artifact_dir=artifact_dir,
-            )
+        with init_lock:
+            if "state" not in state_holder:
+                state_holder["state"] = ServingState(
+                    database_url=database_url,
+                    processed_dir=processed_dir,
+                    artifact_dir=artifact_dir,
+                )
         return state_holder["state"]
 
     if not lazy:
@@ -198,13 +295,130 @@ def create_app(
 
     app = FastAPI(
         title="RiskLens Data Intelligence API",
-        version="0.1.0",
-        description="Credit risk, fraud-ring scoring, and RBAC policy RAG serving API.",
+        version="0.2.0",
+        description=(
+            "Credit risk & fraud scoring, RBAC policy retrieval, and guarded RAG question "
+            "answering with citation verification."
+        ),
         lifespan=lifespan,
     )
+    # Accessor for operational tooling and tests (e.g. swapping the LLM provider).
+    app.state.get_serving_state = _get_state
 
-    @app.get("/health", response_model=HealthResponse)
-    def health() -> HealthResponse:
+    # ------------------------------------------------------------ middleware
+    @app.middleware("http")
+    async def correlation_and_metrics(request: Request, call_next):  # type: ignore[no-untyped-def]
+        incoming = request.headers.get("X-Request-ID", "")
+        req_id = incoming if _REQUEST_ID_RE.match(incoming) else f"req_{uuid.uuid4().hex[:12]}"
+        request.state.request_id = req_id
+        token = correlation_id_var.set(req_id)
+        t0 = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            response.headers["X-Request-ID"] = req_id
+            return response
+        finally:
+            route = request.scope.get("route")
+            endpoint = getattr(route, "path", "unmatched")
+            m.HTTP_REQUESTS.labels(request.method, endpoint, str(status)).inc()
+            m.HTTP_LATENCY.labels(request.method, endpoint).observe(time.perf_counter() - t0)
+            correlation_id_var.reset(token)
+
+    # -------------------------------------------------------- error handling
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = {
+            401: "unauthorized",
+            403: "forbidden",
+            404: "not_found",
+            409: "conflict",
+            503: "service_unavailable",
+        }.get(exc.status_code, "http_error")
+        return _error(
+            exc.status_code, code, str(exc.detail), getattr(request.state, "request_id", None)
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Field locations and messages only; submitted values are not echoed back.
+        details = [
+            {"loc": [str(x) for x in e.get("loc", [])], "msg": e.get("msg"), "type": e.get("type")}
+            for e in exc.errors()
+        ]
+        rid = getattr(request.state, "request_id", None)
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": "Request validation failed.",
+                    "request_id": rid,
+                    "details": details,
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        rid = getattr(request.state, "request_id", None)
+        logger.error(
+            "Unhandled API error", extra={"extra_fields": {"error_type": type(exc).__name__}}
+        )
+        return _error(500, "internal_error", "An internal error occurred.", rid)
+
+    # ------------------------------------------------------- auth dependency
+    def get_principal(x_api_key: str | None = Header(default=None)) -> Principal:
+        try:
+            return _get_state().authenticator.authenticate(x_api_key)
+        except AuthError as exc:
+            m.RBAC_DENIALS.labels(reason=exc.code).inc()
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    def authorize_or_deny(
+        state: ServingState,
+        principal: Principal,
+        role: str | None,
+        user_id: str | None,
+        request_id: str,
+        endpoint: str,
+        endpoint_roles: frozenset[str] | None = None,
+    ) -> str:
+        try:
+            effective = state.authenticator.authorize(principal, role, user_id)
+            if endpoint_roles is not None and effective not in endpoint_roles:
+                raise AuthError(403, "role_not_permitted_for_endpoint", "Role not permitted.")
+            return effective
+        except AuthError as exc:
+            m.RBAC_DENIALS.labels(reason=exc.code).inc()
+            event = SecurityEvent(
+                event_type="authorization_denied",
+                severity="warning",
+                stage="auth",
+                role=role if role and len(role) <= 64 else None,
+                user_id_masked=mask_identifier(user_id or principal.user_id or "anonymous"),
+                request_id=request_id,
+                details={"reason": exc.code, "endpoint": endpoint},
+            )
+            m.GUARDRAIL_TRIGGERS.labels(guardrail="rbac", stage="auth").inc()
+            log_security_event(event)
+            state.persist_security_event(event)
+            record_audit_event(
+                engine=state.engine,
+                request_id=request_id,
+                endpoint=endpoint,
+                caller_role=str(role or "missing")[:64],
+                query_summary=f"denied:{exc.code}",
+                returned_doc_ids=[],
+                latency_ms=0.0,
+                status_code=exc.status_code,
+            )
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    # ---------------------------------------------------------------- health
+    @app.get("/health", response_model=HealthResponseV2)
+    def health() -> HealthResponseV2:
         state = _get_state()
         db_ok = False
         try:
@@ -217,21 +431,52 @@ def create_app(
         loaded = {
             k: f"{v['model_name']} (feat_v={v['feature_version']})" for k, v in state.models.items()
         }
-        return HealthResponse(
-            status="ok" if db_ok else "degraded",
+        llm_ok = bool(state.llm_chain and state.llm_chain.health())
+        fallback = (
+            state.llm_chain.fallback.name if state.llm_chain and state.llm_chain.fallback else None
+        )
+        deps: dict[str, dict[str, object]] = {
+            "database": {"status": "ok" if db_ok else "down", "critical": True},
+            "policy_index": {
+                "status": "ok" if state.retriever is not None else "down",
+                "critical": True,
+                "chunks": state.chunk_count,
+                "dense_backend": state.retriever.dense_backend if state.retriever else None,
+            },
+            "llm": {
+                "status": "ok" if llm_ok else ("fallback" if fallback else "down"),
+                "critical": False,
+                "provider": state.llm_chain.describe() if state.llm_chain else None,
+            },
+            "scoring_models": {
+                "status": "ok" if {"default", "fraud"} <= set(state.models) else "not_loaded",
+                "critical": False,
+            },
+        }
+        critical_ok = db_ok and state.retriever is not None
+        return HealthResponseV2(
+            status="ok" if critical_ok else "degraded",
             database_connected=db_ok,
             models_loaded=loaded,
             policy_chunks_indexed=state.chunk_count,
+            dependencies=deps,
+            auth_mode=state.authenticator.mode,
+            policy_source=state.policy_source,
         )
+
+    @app.get("/metrics")
+    def metrics() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.post("/score", response_model=ScoreResponse)
     def score(
+        request: Request,
         payload: ScoreItemInput | BatchScoreRequest,
         x_caller_role: str = Header(default="underwriter"),
     ) -> ScoreResponse:
         state = _get_state()
         t0 = time.perf_counter()
-        req_id = f"req_{uuid.uuid4().hex[:12]}"
+        req_id = request.state.request_id
         items = payload.items if isinstance(payload, BatchScoreRequest) else [payload]
 
         if "default" not in state.models or "fraud" not in state.models:
@@ -289,26 +534,53 @@ def create_app(
             results=results,
         )
 
-    @app.post("/retrieve", response_model=RetrieveResponse)
-    def retrieve(req: RetrieveRequest) -> RetrieveResponse:
+    @app.post("/retrieve", response_model=RetrieveResponseV2)
+    def retrieve(
+        request: Request,
+        req: RetrieveRequest,
+        principal: Principal = Depends(get_principal),
+    ) -> RetrieveResponseV2:
         state = _get_state()
         t0 = time.perf_counter()
-        req_id = f"req_{uuid.uuid4().hex[:12]}"
+        req_id = request.state.request_id
         if state.retriever is None:
             raise HTTPException(status_code=503, detail="Policy retriever index is not loaded.")
+        role = authorize_or_deny(state, principal, req.role, None, req_id, "/retrieve")
 
+        masked_query = state.masker.mask(req.query).text
+        t_r = time.perf_counter()
         hits = state.retriever.retrieve(
-            query=req.query,
-            role=req.role,
+            query=masked_query,
+            role=role,
             top_k=req.top_k,
             mode=req.mode,
             product=req.product,
             department=req.department,
         )
+        m.RETRIEVAL_LATENCY.labels(mode=req.mode).observe(time.perf_counter() - t_r)
+        if not hits:
+            m.EMPTY_RETRIEVALS.inc()
+        authz = state.retriever.authz_filter_report(masked_query, role, req.top_k, req.mode)
+        if authz.filtered_out_count:
+            # The caller's query matched restricted documents that RBAC withheld: audit it.
+            m.RBAC_DENIALS.labels(reason="restricted_candidates_filtered").inc()
+            state.persist_security_event(
+                SecurityEvent(
+                    event_type="rbac_filtered_restricted_candidates",
+                    severity="info",
+                    stage="retrieval",
+                    role=role,
+                    request_id=req_id,
+                    details={
+                        "filtered_out_count": authz.filtered_out_count,
+                        "filtered_access_levels": authz.filtered_access_levels,
+                    },
+                )
+            )
         gen = generate_grounded_answer(
-            query=req.query,
+            query=masked_query,
             retrieved=hits,
-            role=req.role,
+            role=role,
             template_version=req.prompt_version,
             use_ollama=req.use_ollama,
         )
@@ -336,15 +608,15 @@ def create_app(
             engine=state.engine,
             request_id=req_id,
             endpoint="/retrieve",
-            caller_role=req.role,
-            query_summary=req.query,
+            caller_role=role,
+            query_summary=safe_log_summary(req.query, state.masker),
             returned_doc_ids=returned_ids,
             latency_ms=latency_ms,
             status_code=200,
         )
-        return RetrieveResponse(
+        return RetrieveResponseV2(
             request_id=req_id,
-            role=req.role,
+            role=role,
             mode=req.mode,
             latency_ms=round(latency_ms, 3),
             answer=gen["answer"],
@@ -352,9 +624,224 @@ def create_app(
             prompt_version=gen["prompt_version"],
             generation_backend=gen["generation_backend"],
             chunks=chunks_out,
+            ranking={
+                "mode": req.mode,
+                "fusion": "reciprocal_rank_fusion(k=60)" if req.mode == "hybrid" else None,
+                "score_semantics": {
+                    "bm25": "BM25 score",
+                    "dense": "cosine similarity",
+                    "hybrid": "RRF score",
+                }[req.mode],
+                "cache_hit": state.retriever.last_cache_hit,
+            },
+            authorization=AuthorizationFilterOut(
+                role=authz.role,
+                allowed_access_levels=authz.allowed_levels,
+                unfiltered_top_k=authz.unfiltered_top_k_count,
+                filtered_out_count=authz.filtered_out_count,
+                filtered_access_levels=authz.filtered_access_levels,
+            ),
+        )
+
+    @app.post("/ask", response_model=AskResponse)
+    def ask(
+        request: Request,
+        req: AskRequest,
+        principal: Principal = Depends(get_principal),
+    ) -> AskResponse:
+        state = _get_state()
+        req_id = request.state.request_id
+        if state.pipeline is None:
+            raise HTTPException(status_code=503, detail="RAG pipeline is not available.")
+        role = authorize_or_deny(state, principal, req.role, req.user_id, req_id, "/ask")
+        result = state.pipeline.answer(
+            question=req.question,
+            role=role,
+            user_id=req.user_id,
+            request_id=req_id,
+            conversation_id=req.conversation_id,
+            mode=req.mode,
+            top_k=req.top_k,
+        )
+        latency = float(result.metadata.get("total_latency_ms", 0.0))
+        masked_q = safe_log_summary(req.question, state.masker, max_chars=400)
+        try:
+            record_ask(
+                state.engine,
+                {
+                    "request_id": req_id,
+                    "correlation_id": req_id,
+                    "user_id_masked": mask_identifier(req.user_id),
+                    "caller_role": role,
+                    "conversation_id": req.conversation_id,
+                    "query_fingerprint": fingerprint(req.question),
+                    "query_masked": masked_q,
+                    "status": result.status,
+                    "abstain_reason": result.abstain_reason,
+                    "cited_chunk_ids": json.dumps([c["chunk_id"] for c in result.citations]),
+                    "llm_provider": result.metadata.get("llm_provider"),
+                    "fallback_used": int(bool(result.metadata.get("fallback_used"))),
+                    "guardrails": json.dumps(result.guardrails),
+                    "latency_ms": latency,
+                },
+            )
+            record_audit_event(
+                engine=state.engine,
+                request_id=req_id,
+                endpoint="/ask",
+                caller_role=role,
+                query_summary=masked_q,
+                returned_doc_ids=[c["chunk_id"] for c in result.citations],
+                latency_ms=latency,
+                status_code=200,
+            )
+        except Exception:  # noqa: BLE001
+            logger.error("Failed to persist /ask audit record")
+        if result.status == "error":
+            raise HTTPException(
+                status_code=503,
+                detail="Answer generation is temporarily unavailable. Please retry later.",
+            )
+        ev = result.evidence
+        confidence: Literal["high", "medium", "low", "none"] = "none"
+        if result.status == "answered":
+            confidence = "high" if ev.get("confidence") == "high" else "medium"
+        return AskResponse(
+            request_id=req_id,
+            status=result.status,
+            answer=result.answer,
+            abstain_reason=result.abstain_reason,
+            claims=[
+                ClaimOut(
+                    statement=v.statement,
+                    citations=list(dict.fromkeys(v.valid_citations)),
+                    supported=v.supported,
+                    support_score=v.support_score,
+                )
+                for v in result.claims
+            ],
+            citations=[
+                CitationOut(**{k: c[k] for k in CitationOut.model_fields}) for c in result.citations
+            ],
+            retrieved=[
+                RetrievedRefOut(**{k: r[k] for k in RetrievedRefOut.model_fields})
+                for r in result.retrieved
+            ],
+            evidence=EvidenceOut(
+                confidence=confidence,
+                query_coverage=ev.get("query_coverage"),
+                groundedness=ev.get("groundedness"),
+                claims_total=ev.get("claims_total", 0),
+                claims_supported=ev.get("claims_supported", 0),
+                claims_removed=ev.get("claims_removed", 0),
+                invalid_citations=ev.get("invalid_citations", 0),
+                conflicts=[
+                    ConflictOut(
+                        topic=c.topic,
+                        current_doc_id=c.current_doc_id,
+                        current_version=c.current_version,
+                        superseded=c.superseded,
+                    )
+                    for c in result.conflicts
+                ],
+            ),
+            guardrails=sorted(set(result.guardrails)),
+            metadata=result.metadata,
+        )
+
+    # -------------------------------------------------------------- evaluate
+    def _run_eval_job(state: ServingState, job_id: str, with_ollama: bool) -> None:
+        from risklens.rag.full_eval import run_full_evaluation
+
+        job = state.eval_jobs[job_id]
+        job["status"] = "running"
+        try:
+            report = run_full_evaluation(
+                processed_dir=state.proc_dir, artifact_dir=state.art_dir, with_ollama=with_ollama
+            )
+            job.update(
+                status="succeeded",
+                gate_passed=report["gate_passed"],
+                summary=_eval_summary(report),
+            )
+        except Exception as exc:  # noqa: BLE001
+            job.update(status="failed", message=type(exc).__name__)
+        finally:
+            job["finished_at"] = datetime.now(UTC).isoformat()
+            try:
+                record_eval_run(
+                    state.engine,
+                    {
+                        "job_id": job_id,
+                        "status": job["status"],
+                        "gate_passed": int(bool(job.get("gate_passed"))),
+                        "config_fingerprint": (job.get("summary") or {}).get("config_fingerprint"),
+                        "summary": json.dumps(job.get("summary"), default=str),
+                        "started_at": job["started_at"],
+                        "finished_at": job["finished_at"],
+                    },
+                )
+            except Exception:  # noqa: BLE001
+                logger.error("Failed to persist evaluation run")
+
+    @app.post("/evaluate", response_model=EvaluateResponse)
+    def evaluate(
+        request: Request,
+        req: EvaluateRequest,
+        principal: Principal = Depends(get_principal),
+    ) -> EvaluateResponse | JSONResponse:
+        state = _get_state()
+        req_id = request.state.request_id
+        authorize_or_deny(state, principal, req.role, None, req_id, "/evaluate", EVAL_ROLES)
+        if req.action == "latest":
+            path = state.art_dir / "rag" / "full_eval" / "report.json"
+            if not path.exists():
+                return EvaluateResponse(status="not_found", message="No evaluation has run yet.")
+            report = json.loads(path.read_text(encoding="utf-8"))
+            return EvaluateResponse(
+                status="available", gate_passed=report["gate_passed"], summary=_eval_summary(report)
+            )
+        if req.action == "status":
+            job = state.eval_jobs.get(req.job_id or "")
+            if job is None:
+                return EvaluateResponse(job_id=req.job_id, status="not_found")
+            return EvaluateResponse(
+                job_id=req.job_id,
+                status=job["status"],
+                gate_passed=job.get("gate_passed"),
+                summary=job.get("summary"),
+                message=job.get("message"),
+            )
+        # action == "run": asynchronous; never blocks the request on the full benchmark.
+        with state.eval_lock:
+            if any(j["status"] in ("queued", "running") for j in state.eval_jobs.values()):
+                raise HTTPException(status_code=409, detail="An evaluation is already running.")
+            job_id = f"eval_{uuid.uuid4().hex[:10]}"
+            state.eval_jobs[job_id] = {
+                "status": "queued",
+                "started_at": datetime.now(UTC).isoformat(),
+            }
+        state.eval_executor.submit(_run_eval_job, state, job_id, req.with_ollama)
+        return JSONResponse(
+            status_code=202,
+            content=EvaluateResponse(job_id=job_id, status="queued").model_dump(),
+            headers={"X-Request-ID": req_id},
         )
 
     return app
+
+
+def _eval_summary(report: dict[str, Any]) -> dict[str, Any]:
+    answer = {k: v for k, v in report.get("answer", {}).items() if k != "by_category"}
+    return {
+        "generated_at": report.get("generated_at"),
+        "config_fingerprint": report.get("config_fingerprint"),
+        "dense_backend": report.get("dense_backend"),
+        "retrieval": report.get("retrieval"),
+        "answer": answer,
+        "stress": {k: v for k, v in report.get("stress", {}).items() if k != "by_fault_type"},
+        "failed_checks": [c["name"] for c in report.get("gate_checks", []) if not c["passed"]],
+    }
 
 
 app = create_app(lazy=True)

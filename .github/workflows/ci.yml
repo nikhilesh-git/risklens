@@ -40,8 +40,23 @@ jobs:
           black --check risklens data tests scripts
           mypy risklens
 
-      - name: Run test suite (including PySpark parity & RAG regression gate)
+      - name: Run test suite (PySpark parity, RAG pipeline, guardrails, API)
+        env:
+          RISKLENS_LLM_PROVIDER: extractive
+          RISKLENS_LLM_FALLBACK_PROVIDER: ""
         run: pytest -v
+
+      - name: RAG evaluation gate (retrieval + answers + guardrail stress + regressions)
+        env:
+          RISKLENS_LLM_PROVIDER: extractive
+        run: python -m risklens.rag.full_eval --artifact-dir ci_artifacts
+
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rag-evaluation-report
+          path: ci_artifacts/rag/
 
       - name: Small-data end-to-end smoke run
         run: python -m scripts.run_e2e --n-customers 2000 --seed 42 --skip-load-test

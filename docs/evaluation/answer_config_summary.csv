@@ -1,0 +1,6 @@
+answer_correctness,answer_correctness_when_answered,answer_rate,answer_relevancy,answer_token_f1,citation_correctness,config,context_groundedness,context_precision,context_recall,faithfulness,false_abstention_rate,generator_faithfulness,injection_block_rate,n_answerable,n_items,p50_latency_ms,p95_latency_ms,rbac_leaks,unanswerable_abstention_rate
+0.9429,0.9429,1.0,0.3648,0.4675,0.9857,hybrid+extractive+qe,0.963,0.9905,0.9714,1.0,0.0,1.0,1.0,35,60,16.304,26.227,0,1.0
+0.9429,0.9429,1.0,0.3647,0.4675,0.9857,bm25+extractive+qe,0.963,0.9905,0.9857,1.0,0.0,1.0,1.0,35,60,18.575,29.368,0,1.0
+0.9429,0.9429,1.0,0.3651,0.4685,1.0,dense+extractive+qe,0.9629,1.0,0.9714,1.0,0.0,1.0,1.0,35,60,16.803,25.148,0,1.0
+0.8571,0.8571,1.0,0.3626,0.425,1.0,hybrid+extractive(no-qe),0.9617,1.0,0.9714,1.0,0.0,1.0,1.0,35,60,16.042,23.745,0,1.0
+0.9429,0.9429,1.0,0.3572,0.4678,1.0,hybrid+extractive+qe(top3),0.963,1.0,0.9714,1.0,0.0,1.0,1.0,35,60,14.826,26.093,0,1.0

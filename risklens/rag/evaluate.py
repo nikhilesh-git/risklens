@@ -48,6 +48,10 @@ def evaluate_retriever_config(
     recalls_5: list[float] = []
     mrrs: list[float] = []
     ndcgs: list[float] = []
+    precisions_k: list[float] = []
+    doc_precisions_k: list[float] = []
+    context_precisions: list[float] = []
+    context_recalls: list[float] = []
 
     for q in eval_questions:
         gold_chunks = resolve_gold_chunk_ids(q, chunks)
@@ -67,6 +71,24 @@ def evaluate_retriever_config(
                 break
         mrrs.append(rr)
         ndcgs.append(_compute_ndcg_at_k(rels, total_relevant=len(gold_chunks), k=top_k))
+
+        # Precision@K at chunk level and at document level (any chunk of a gold document).
+        precisions_k.append(sum(rels[:top_k]) / top_k)
+        gold_docs = set(q["gold_doc_ids"])
+        doc_rels = [1 if r.chunk.doc_id in gold_docs else 0 for r in results]
+        doc_precisions_k.append(sum(doc_rels[:top_k]) / top_k)
+        # Context precision (RAGAS-style, rank-aware): mean precision@i over relevant ranks.
+        hits_so_far = 0
+        prec_at_hits: list[float] = []
+        for i, r_val in enumerate(rels[:top_k], start=1):
+            if r_val:
+                hits_so_far += 1
+                prec_at_hits.append(hits_so_far / i)
+        context_precisions.append(sum(prec_at_hits) / len(prec_at_hits) if prec_at_hits else 0.0)
+        # Context recall: share of gold chunks that made it into the top-K context.
+        context_recalls.append(
+            len(gold_chunks & set(ret_chunks[:top_k])) / len(gold_chunks) if gold_chunks else 0.0
+        )
 
     # RBAC zero-leakage check: collections_agent querying fraud-ring SOPs must get 0 restricted docs
     rbac_leaks = 0
@@ -89,6 +111,10 @@ def evaluate_retriever_config(
         "recall_at_5": round(sum(recalls_5) / len(recalls_5), 4),
         "mrr": round(sum(mrrs) / len(mrrs), 4),
         "ndcg_at_5": round(sum(ndcgs) / len(ndcgs), 4),
+        "precision_at_5": round(sum(precisions_k) / len(precisions_k), 4),
+        "doc_precision_at_5": round(sum(doc_precisions_k) / len(doc_precisions_k), 4),
+        "context_precision": round(sum(context_precisions) / len(context_precisions), 4),
+        "context_recall": round(sum(context_recalls) / len(context_recalls), 4),
         "rbac_leaks": rbac_leaks,
     }
 
@@ -186,14 +212,17 @@ def run_rag_evaluation(
         f"- **Questions Evaluated**: {len(eval_questions)}",
         f"- **CI Recall@5 Gate**: `>= {min_hybrid_recall5:.2f}` | **Passed**: `{gate_passed}`",
         "",
-        "| Chunking Strategy | Mode | Dense Backend | Recall@1 | Recall@3 | Recall@5 | MRR | nDCG@5 | RBAC Leaks |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Chunking Strategy | Mode | Dense Backend | Recall@1 | Recall@3 | Recall@5 | MRR | nDCG@5 "
+        "| P@5 | Doc P@5 | Ctx Precision | Ctx Recall | RBAC Leaks |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for b in benchmarks:
         md_lines.append(
             f"| `{b['strategy']}` | `{b['mode']}` | `{b['dense_backend']}` | "
             f"{b['recall_at_1']:.4f} | {b['recall_at_3']:.4f} | {b['recall_at_5']:.4f} | "
-            f"{b['mrr']:.4f} | {b['ndcg_at_5']:.4f} | {b['rbac_leaks']} |"
+            f"{b['mrr']:.4f} | {b['ndcg_at_5']:.4f} | {b['precision_at_5']:.4f} | "
+            f"{b['doc_precision_at_5']:.4f} | {b['context_precision']:.4f} | "
+            f"{b['context_recall']:.4f} | {b['rbac_leaks']} |"
         )
     md_lines.append("")
     (rag_art_dir / "rag_eval_report.md").write_text("\n".join(md_lines), encoding="utf-8")

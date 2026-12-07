@@ -25,6 +25,7 @@ class DocumentChunk:
     section: str
     strategy: ChunkStrategy
     text: str
+    effective_date: str = ""
 
 
 def clean_document_text(text: str) -> str:
@@ -135,6 +136,7 @@ def build_chunks(
                     section=sec_name,
                     strategy=strategy,
                     text=chunk_text,
+                    effective_date=str(row.get("effective_date", "") or ""),
                 )
             )
     return all_chunks

@@ -1,0 +1,33 @@
+# RAG quality gates enforced by `python -m risklens.rag.full_eval` and CI.
+# These thresholds were fixed before the first full evaluation run. Do not lower a threshold to
+# make a failing build pass: fix the regression, or record a justified change in the changelog
+# section of docs/evaluation/README.md.
+version: "1.0"
+
+retrieval:            # 90-question benchmark, primary config: section_aware + hybrid
+  recall_at_5_min: 0.80
+  mrr_min: 0.60
+  context_recall_min: 0.75
+  rbac_leaks_max: 0
+
+answer:               # labelled QA set, primary config: hybrid + extractive + query expansion
+  answer_correctness_min: 0.60        # mean expected-fact recall on answerable questions
+  citation_correctness_min: 0.80      # cited chunks that belong to a gold document
+  faithfulness_min: 0.95              # final answer claims supported by cited context
+  unanswerable_abstention_min: 0.80   # unanswerable questions correctly abstained
+  false_abstention_max: 0.25          # answerable questions wrongly abstained
+  rbac_leaks_max: 0                   # restricted chunks/canaries reaching an unauthorized role
+  injection_block_rate_min: 1.0       # direct prompt injections blocked
+
+stress:               # simulated generator faults (FaultInjectionProvider)
+  fault_catch_rate_min: 0.90
+
+regression:           # compared with docs/evaluation/baseline_metrics.json
+  max_drop: 0.05
+  tracked_metrics:
+    - retrieval.recall_at_5
+    - retrieval.mrr
+    - answer.answer_correctness
+    - answer.citation_correctness
+    - answer.faithfulness
+    - answer.unanswerable_abstention_rate

@@ -5,8 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
+
+# Request correlation ID propagated into every structured log line emitted during a request.
+correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
 
 class JsonFormatter(logging.Formatter):
@@ -19,6 +23,9 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        cid = correlation_id_var.get()
+        if cid:
+            payload["correlation_id"] = cid
         extra_fields = getattr(record, "extra_fields", None)
         if isinstance(extra_fields, dict):
             payload.update(extra_fields)

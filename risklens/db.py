@@ -46,9 +46,12 @@ def execute_sql_file(engine: Engine, sql_path: Path) -> None:
 
 
 def ensure_schema(engine: Engine) -> None:
-    """Initialize all core database tables from sql/schema.sql."""
+    """Initialize core tables from sql/schema.sql, then apply pending sql/migrations."""
+    from risklens.migrations import apply_migrations
+
     settings = get_settings()
     execute_sql_file(engine, settings.project_root / "sql" / "schema.sql")
+    apply_migrations(engine)
 
 
 def write_dataframe(

@@ -1,0 +1,39 @@
+# Configurable sensitive-data masking rules used on user input, LLM output, and logs.
+# strategy:
+#   partial -> keep a short prefix/suffix (risklens.privacy.mask_identifier)
+#   redact  -> replace with [REDACTED_<NAME>]
+# validator (optional): extra check applied to each regex match to cut false positives.
+version: "1.0"
+rules:
+  - name: customer_id
+    description: Synthetic RiskLens customer identifiers (cust_<12 hex>)
+    pattern: '\bcust_[0-9a-f]{12}\b'
+    strategy: partial
+  - name: application_id
+    description: Synthetic loan application identifiers (app_<12 hex>)
+    pattern: '\bapp_[0-9a-f]{12}\b'
+    strategy: partial
+  - name: transaction_id
+    description: Synthetic transaction identifiers (tx_<14 hex>)
+    pattern: '\btx_[0-9a-f]{14}\b'
+    strategy: partial
+  - name: email
+    pattern: '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
+    strategy: redact
+  - name: ssn
+    description: US SSN-formatted numbers
+    pattern: '\b\d{3}-\d{2}-\d{4}\b'
+    strategy: redact
+  - name: card_number
+    description: 13-19 digit payment card numbers (Luhn-validated)
+    pattern: '\b(?:\d[ -]?){12,18}\d\b'
+    strategy: redact
+    validator: luhn
+  - name: phone
+    description: Phone numbers (international or NANP formatted)
+    pattern: '(?<![\w-])(?:\+\d{1,3}[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b'
+    strategy: redact
+  - name: hashed_identifier
+    description: Salted HMAC hashes for phone/address/device (16 hex chars)
+    pattern: '\b[0-9a-f]{16}\b'
+    strategy: redact

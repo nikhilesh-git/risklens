@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "risklens"
-version = "0.1.0"
+version = "0.2.0"
 description = "End-to-end Data Intelligence platform for credit risk and fraud"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -30,6 +30,7 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "httpx>=0.27",
+    "prometheus-client>=0.20",
     "prefect>=2.16",
     "pyspark>=3.5,<4.0",
 ]
@@ -47,6 +48,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["risklens*", "data*"]
+
+[tool.setuptools.package-data]
+risklens = ["**/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

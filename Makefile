@@ -1,4 +1,4 @@
-.PHONY: setup generate-data load-db validate features train graph embeddings rag-eval monitor serve e2e test lint up down
+.PHONY: setup generate-data load-db validate features train graph embeddings rag-eval rag-eval-full eval-gate migrate dashboards monitor serve e2e test test-guardrails lint up up-llm down down-volumes
 
 PYTHON ?= python
 N_CUSTOMERS ?= 200000
@@ -32,6 +32,20 @@ embeddings:
 rag-eval:
 	$(PYTHON) -m risklens.rag.evaluate
 
+# Retrieval + answer evaluation + guardrail stress test; writes artifacts/rag/full_eval/
+rag-eval-full:
+	$(PYTHON) -m risklens.rag.full_eval --publish-docs
+
+# CI gate: non-zero exit if any quality threshold or regression check fails
+eval-gate:
+	$(PYTHON) -m risklens.rag.full_eval
+
+migrate:
+	$(PYTHON) -m risklens.migrations
+
+dashboards:
+	$(PYTHON) -m scripts.build_grafana_dashboards
+
 monitor:
 	$(PYTHON) -m risklens.monitoring.drift
 
@@ -44,6 +58,9 @@ e2e:
 test:
 	pytest -v
 
+test-guardrails:
+	pytest -v tests/test_guardrails.py tests/test_rag_pipeline.py tests/test_api_rag.py
+
 lint:
 	ruff check risklens data tests scripts
 	black --check risklens data tests scripts
@@ -52,5 +69,11 @@ lint:
 up:
 	docker compose up -d --build
 
+up-llm:
+	docker compose --profile llm up -d --build
+
 down:
-	docker compose down -v
+	docker compose --profile llm down
+
+down-volumes:
+	docker compose --profile llm down -v

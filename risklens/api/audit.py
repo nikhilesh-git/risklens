@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import Engine, text
 
+from risklens.guardrails.events import SecurityEvent
 from risklens.logging_utils import get_logger
 
 logger = get_logger("risklens.api")
@@ -66,3 +68,64 @@ def record_audit_event(
                 "created_at": now_iso,
             },
         )
+
+
+def record_security_event(engine: Engine | None, event: SecurityEvent) -> None:
+    """Persist a security event (signal names, counts, fingerprints only; never raw prompts)."""
+    if engine is None:
+        return
+    stmt = text("""
+        INSERT INTO security_events (
+            request_id, event_type, severity, stage, caller_role, user_id_masked, details, created_at
+        ) VALUES (
+            :request_id, :event_type, :severity, :stage, :caller_role, :user_id_masked, :details,
+            :created_at
+        )
+        """)
+    with engine.begin() as conn:
+        conn.execute(
+            stmt,
+            {
+                "request_id": event.request_id,
+                "event_type": event.event_type,
+                "severity": event.severity,
+                "stage": event.stage,
+                "caller_role": event.role,
+                "user_id_masked": event.user_id_masked,
+                "details": json.dumps(event.details, default=str)[:2000],
+                "created_at": event.created_at,
+            },
+        )
+
+
+def record_ask(engine: Engine | None, row: dict[str, Any]) -> None:
+    """Persist one /ask outcome. ``query_masked`` must already be masked by the caller."""
+    if engine is None:
+        return
+    stmt = text("""
+        INSERT INTO rag_ask_log (
+            request_id, correlation_id, user_id_masked, caller_role, conversation_id,
+            query_fingerprint, query_masked, status, abstain_reason, cited_chunk_ids,
+            llm_provider, fallback_used, guardrails, latency_ms, created_at
+        ) VALUES (
+            :request_id, :correlation_id, :user_id_masked, :caller_role, :conversation_id,
+            :query_fingerprint, :query_masked, :status, :abstain_reason, :cited_chunk_ids,
+            :llm_provider, :fallback_used, :guardrails, :latency_ms, :created_at
+        )
+        """)
+    with engine.begin() as conn:
+        conn.execute(stmt, {"created_at": datetime.now(UTC).isoformat(), **row})
+
+
+def record_eval_run(engine: Engine | None, row: dict[str, Any]) -> None:
+    if engine is None:
+        return
+    stmt = text("""
+        INSERT INTO rag_eval_runs (
+            job_id, status, gate_passed, config_fingerprint, summary, started_at, finished_at
+        ) VALUES (
+            :job_id, :status, :gate_passed, :config_fingerprint, :summary, :started_at, :finished_at
+        )
+        """)
+    with engine.begin() as conn:
+        conn.execute(stmt, row)

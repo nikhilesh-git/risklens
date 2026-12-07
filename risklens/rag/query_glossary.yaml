@@ -1,0 +1,30 @@
+# Domain glossary for query processing in the /ask pipeline.
+# Maps user phrasing (abbreviations, synonyms) to the vocabulary used in policy documents.
+# Expansions are appended to the retrieval query only; the user's question is unchanged in the
+# prompt. Matching is case-insensitive on whole words/phrases.
+version: "1.0"
+expansions:
+  fraudulent transaction: [fraud alert, fraud hold, suspicious activity, triage]
+  suspicious transaction: [fraud alert, suspicious activity, triage]
+  suspected fraud: [fraud hold, triage, investigation]
+  fraudulent: [fraud]
+  escalating: [escalation, escalate]
+  escalate: [escalation]
+  sar: [suspicious activity report]
+  ato: [account takeover]
+  dpd: [days past due, delinquency]
+  ptp: [promise-to-pay]
+  dti: [debt-to-income]
+  kyc: [know your customer, identity verification]
+  cip: [customer identification program]
+  edd: [enhanced due diligence]
+  chargeback: [dispute]
+  bnpl: [buy now pay later]
+  freeze: [hold, frozen]
+  write-off: [charge-off]
+  collection calls: [contact frequency, outbound attempts]
+  calls: [outbound attempts, contact attempts]
+  per week: [7-day rolling window]
+  how quickly: [within hours, sla]
+  how long: [within hours, days]
+  deadline: [within hours, sla]

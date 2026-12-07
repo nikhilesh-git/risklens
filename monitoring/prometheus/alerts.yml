@@ -1,0 +1,32 @@
+groups:
+  - name: risklens-rag
+    rules:
+      - alert: RBACContextViolation
+        expr: increase(risklens_rbac_denials_total{reason="post_retrieval_violation"}[10m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: Unauthorized chunk reached the post-retrieval authorization check.
+      - alert: HighAbstentionRate
+        expr: >
+          sum(rate(risklens_rag_answers_total{status="abstained"}[30m]))
+          / clamp_min(sum(rate(risklens_rag_answers_total[30m])), 1e-9) > 0.5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: More than half of /ask requests are abstaining.
+      - alert: LLMErrorsWithFallback
+        expr: rate(risklens_llm_fallback_total[10m]) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Primary LLM failing; answers are served by the extractive fallback.
+      - alert: PromptInjectionSpike
+        expr: sum(increase(risklens_guardrail_triggers_total{guardrail=~"prompt_injection.*"}[15m])) > 10
+        labels: {severity: warning}
+        annotations:
+          summary: Unusual number of prompt-injection attempts.
+      - alert: EvalGateFailing
+        expr: risklens_eval_gate_passed == 0
+        labels: {severity: warning}
+        annotations:
+          summary: Latest offline RAG evaluation failed its quality gates.

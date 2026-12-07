@@ -7,6 +7,10 @@ from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+# Deterministic, offline generation for the standard suite: no LLM service or API key needed.
+os.environ.setdefault("RISKLENS_LLM_PROVIDER", "extractive")
+os.environ.setdefault("RISKLENS_LLM_FALLBACK_PROVIDER", "")
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 # Pre-load torch and faiss before pytest's assertion rewriter hooks importlib on Windows
 try:
